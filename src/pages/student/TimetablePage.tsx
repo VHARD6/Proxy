@@ -27,6 +27,7 @@ import {
   formatDateForOfficialDisplay,
   downloadTimetableImage,
 } from '../../lib/timetableImagePersistence'
+import { readOfflineCache, saveOfflineCache } from '../../lib/offlineCache'
 
 export default function TimetablePage() {
   const { profile } = useAuth()
@@ -154,14 +155,21 @@ export default function TimetablePage() {
     refetch: refetchTimetable,
   } = useQuery({
     queryKey: ['published-master-timetable', selectedDate],
+    initialData: () => readOfflineCache<Awaited<ReturnType<typeof fetchPublishedTimetableByDate>>>(`master_tt_${selectedDate}`),
+    initialDataUpdatedAt: 0,
     queryFn: async () => {
       // First check selected date
       const exact = await fetchPublishedTimetableByDate(selectedDate, 'FY BTECH')
-      if (exact) return exact
+      if (exact) {
+        saveOfflineCache(`master_tt_${selectedDate}`, exact)
+        return exact
+      }
 
       // If no exact match and selected date is today, check latest available
       if (selectedDate === todayISO()) {
-        return await fetchLatestPublishedTimetable('FY BTECH')
+        const latest = await fetchLatestPublishedTimetable('FY BTECH')
+        if (latest) saveOfflineCache(`master_tt_${selectedDate}`, latest)
+        return latest
       }
       return null
     },

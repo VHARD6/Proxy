@@ -84,4 +84,18 @@ describe('New Proxy Features Unit Tests', () => {
       assert.match(sql, /REVOKE ALL ON FUNCTION public\.resolve_attendance_correction/i)
     })
   })
+
+  describe('Release & Sync Architecture Assertions', () => {
+    it('verifies Android release build enables R8 minify and resource shrinking', () => {
+      const gradle = fs.readFileSync(path.join(process.cwd(), 'android', 'app', 'build.gradle'), 'utf8')
+      assert.match(gradle, /minifyEnabled\s+true/)
+      assert.match(gradle, /shrinkResources\s+true/)
+    })
+
+    it('verifies Studio-to-Schedule sync and realtime notifications exist', () => {
+      assert.ok(fs.existsSync(path.join(process.cwd(), 'src', 'lib', 'studioToSlotsSync.ts')))
+      assert.ok(fs.existsSync(path.join(process.cwd(), 'src', 'hooks', 'useRealtimeNotifications.ts')))
+      assert.ok(fs.existsSync(path.join(process.cwd(), 'src', 'components', 'admin', 'DefaultersTab.tsx')))
+    })
+  })
 })

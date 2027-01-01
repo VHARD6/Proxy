@@ -10,12 +10,13 @@ import { calcPageRange, calcTotalPages } from '../../lib/pagination'
 import { formatDate } from '../../lib/utils'
 import { extractSingleRelation } from '../../lib/adminUtils'
 import { downloadCsvFile } from '../../lib/exportUtils'
-import { History, FileText, AlertCircle, RefreshCw, Download } from 'lucide-react'
+import DefaultersTab from '../../components/admin/DefaultersTab'
+import { History, FileText, AlertCircle, RefreshCw, Download, AlertTriangle } from 'lucide-react'
 
 const PAGE_SIZE = 20
 
 export default function ReportsPage() {
-  const [activeTab, setActiveTab] = useState<'sessions' | 'audit'>('sessions')
+  const [activeTab, setActiveTab] = useState<'sessions' | 'audit' | 'defaulters'>('sessions')
   const [sessionsPage, setSessionsPage] = useState(1)
   const [auditPage, setAuditPage] = useState(1)
 
@@ -141,6 +142,19 @@ export default function ReportsPage() {
         >
           <History size={16} />
           <span>Audit Log</span>
+        </button>
+
+        <button
+          type="button"
+          className={`flex-1 py-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 transition-colors ${
+            activeTab === 'defaulters'
+              ? 'border-brand-600 text-brand-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+          onClick={() => setActiveTab('defaulters')}
+        >
+          <AlertTriangle size={16} />
+          <span>Defaulters</span>
         </button>
       </div>
 
@@ -364,6 +378,9 @@ export default function ReportsPage() {
             )}
           </div>
         )}
+
+        {/* DEFAULTERS TAB */}
+        {activeTab === 'defaulters' && <DefaultersTab />}
       </div>
     </div>
   )

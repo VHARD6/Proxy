@@ -16,6 +16,7 @@ import {
   formatDateForOfficialDisplay,
 } from '../../lib/timetableImagePersistence'
 import { renderTimetableToDataUrl } from '../../lib/timetableImageRenderer'
+import { syncStudioGridToWeeklySlots } from '../../lib/studioToSlotsSync'
 import { todayISO } from '../../lib/utils'
 import OfficialTimetableDocument from '../../components/timetable/OfficialTimetableDocument'
 import OfficialCellEditorModal from '../../components/timetable/OfficialCellEditorModal'
@@ -32,6 +33,7 @@ import {
   FileCheck,
   Megaphone,
   History,
+  RefreshCw,
 } from 'lucide-react'
 
 export default function TimetableStudioView() {
@@ -242,6 +244,26 @@ export default function TimetableStudioView() {
     },
   })
 
+  // Sync current studio grid into weekly timetable_slots for Student/Professor Home
+  const syncSlotsMutation = useMutation({
+    mutationFn: async () => {
+      const semNum = gridData.semester === 'I' ? 1 : gridData.semester === 'II' ? 2 : Number(gridData.semester) || 1
+      return await syncStudioGridToWeeklySlots(gridData, selectedDate, semNum)
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['timetable'] })
+      queryClient.invalidateQueries({ queryKey: ['student-today-slots'] })
+      queryClient.invalidateQueries({ queryKey: ['planner-slots'] })
+      queryClient.invalidateQueries({ queryKey: ['professor-today-slots'] })
+      if (res.syncedCount === 0) {
+        toast('No matching theory assignments found to sync for this grid.')
+      } else {
+        toast.success(`Synced ${res.syncedCount} slot${res.syncedCount > 1 ? 's' : ''} to weekly schedules${res.skippedCount > 0 ? ` (${res.skippedCount} skipped)` : ''}.`)
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Failed to sync weekly schedule'),
+  })
+
   return (
     <div className="space-y-6">
       {/* ─── Control Bar ────────────────────────────────────────── */}
@@ -302,6 +324,18 @@ export default function TimetableStudioView() {
             >
               <Eye size={14} className="mr-1.5" />
               Preview Image
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              loading={syncSlotsMutation.isPending}
+              disabled={syncSlotsMutation.isPending || publishMutation.isPending}
+              onClick={() => syncSlotsMutation.mutate()}
+              title="Sync this grid into student & faculty Today's Schedule"
+            >
+              <RefreshCw size={14} className="mr-1.5" />
+              Sync to Schedule
             </Button>
 
             <Button
