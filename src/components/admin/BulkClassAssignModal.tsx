@@ -154,7 +154,7 @@ export default function BulkClassAssignModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
+      className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50"
       style={{
         paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))',
         paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
@@ -181,7 +181,8 @@ export default function BulkClassAssignModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100"
+            aria-label="Close"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 shrink-0"
           >
             <X size={18} />
           </button>
@@ -285,7 +286,7 @@ export default function BulkClassAssignModal({
                   {allottedSubjects.map(s => (
                     <span
                       key={s.id}
-                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-gray-200 text-gray-800 font-medium text-xs shadow-2xs"
+                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-gray-200 text-gray-800 font-medium text-xs shadow-sm"
                       title={`${s.name} (${s.code})`}
                     >
                       {s.code || s.name}

@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import TopBar from '../../components/ui/TopBar'
@@ -8,14 +9,18 @@ import Spinner from '../../components/ui/Spinner'
 import Button from '../../components/ui/Button'
 import { calcPercent, calcSkippable, calcNeeded, calcAttendanceStreak } from '../../lib/attendance'
 import { formatDate } from '../../lib/utils'
-import { AlertCircle, RefreshCw, Flame } from 'lucide-react'
+import { AlertCircle, RefreshCw, Flame, Flag, X } from 'lucide-react'
 import WhatIfSimulatorCard from '../../components/student/WhatIfSimulatorCard'
+import toast from 'react-hot-toast'
 
 const DEFAULT_THRESHOLD = 75
 
 export default function SubjectDetailPage() {
   const { subjectId } = useParams<{ subjectId: string }>()
   const { profile } = useAuth()
+  const queryClient = useQueryClient()
+  const [flagSessionId, setFlagSessionId] = useState<number | null>(null)
+  const [flagReason, setFlagReason] = useState('')
 
   // Fetch subject info
   const {
@@ -25,6 +30,7 @@ export default function SubjectDetailPage() {
     refetch: refetchSubject,
   } = useQuery({
     queryKey: ['subject', subjectId],
+    enabled: !!subjectId,
     queryFn: async () => {
       const { data, error } = await supabase.from('subjects').select('*').eq('id', subjectId!).single()
       if (error) throw error
@@ -35,6 +41,7 @@ export default function SubjectDetailPage() {
   // Fetch the student row
   const {
     data: student,
+    isLoading: isStudentLoading,
     isError: isStudentError,
     error: studentError,
     refetch: refetchStudent,
@@ -53,6 +60,7 @@ export default function SubjectDetailPage() {
     data: policy,
     isError: isPolicyError,
     error: policyError,
+    refetch: refetchPolicy,
   } = useQuery({
     queryKey: ['policy'],
     queryFn: async () => {
@@ -124,6 +132,50 @@ export default function SubjectDetailPage() {
     },
   })
 
+  // Fetch student's correction requests for this subject's sessions
+  const sessionIdsKey = (records ?? []).map(r => r.id)
+  const { data: myRequests = [] } = useQuery({
+    queryKey: ['my-correction-requests', student?.id, sessionIdsKey],
+    enabled: !!student?.id && sessionIdsKey.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('attendance_correction_requests')
+        .select('id, session_id, status, reason, review_note, created_at')
+        .eq('student_id', student!.id)
+        .in('session_id', sessionIdsKey)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data ?? []
+    },
+  })
+
+  const latestRequestBySession = new Map<number, (typeof myRequests)[number]>()
+  for (const r of myRequests) {
+    if (!latestRequestBySession.has(r.session_id)) {
+      latestRequestBySession.set(r.session_id, r)
+    }
+  }
+
+  const requestCorrectionMutation = useMutation({
+    mutationFn: async () => {
+      if (!flagSessionId) throw new Error('No session selected.')
+      const clean = flagReason.trim()
+      if (clean.length < 3) throw new Error('Please explain briefly why this entry is incorrect.')
+      const { error } = await supabase.rpc('request_attendance_correction', {
+        p_session_id: flagSessionId,
+        p_reason: clean,
+      })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Correction request sent to your faculty!')
+      setFlagSessionId(null)
+      setFlagReason('')
+      queryClient.invalidateQueries({ queryKey: ['my-correction-requests'] })
+    },
+    onError: (err: any) => toast.error(err.message || 'Could not submit request.'),
+  })
+
   const hasError = isSubjectError || isStudentError || isPolicyError || isRecordsError
   const errorMessage =
     (subjectError as any)?.message ||
@@ -138,6 +190,7 @@ export default function SubjectDetailPage() {
   const needed = calcNeeded(attended, held, threshold)
   const isSafe = percent !== null && percent >= threshold
   const streak = calcAttendanceStreak((records ?? []).map(r => r.attendance))
+  const clampedThreshold = Math.min(Math.max(threshold, 0), 100)
 
   return (
     <div>
@@ -148,13 +201,16 @@ export default function SubjectDetailPage() {
           <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center space-y-2">
             <AlertCircle size={24} className="text-red-500 mx-auto" />
             <p className="font-semibold text-red-900 text-sm">Failed to load subject attendance</p>
-            <p className="text-xs text-red-600">{errorMessage || 'Database query error'}</p>
+            <p className="text-xs text-red-600">
+              {errorMessage || 'Unable to load attendance right now. Please try again.'}
+            </p>
             <Button
               size="sm"
               variant="outline"
               onClick={() => {
                 refetchSubject()
                 refetchStudent()
+                refetchPolicy()
                 refetchRecords()
               }}
             >
@@ -165,7 +221,7 @@ export default function SubjectDetailPage() {
         )}
 
         {/* Not enrolled in class division banner */}
-        {!hasError && !student?.class_id && (
+        {!hasError && !isStudentLoading && !student?.class_id && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center">
             <p className="font-semibold text-amber-900 text-sm">Enrollment Pending</p>
             <p className="text-xs text-amber-700 mt-1">
@@ -178,9 +234,13 @@ export default function SubjectDetailPage() {
         {!hasError && (
           <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <p className="text-xs text-gray-500">{subject?.code} · {subject?.type}</p>
+              {subject ? (
+                <p className="text-xs text-gray-500">{subject.code} · {subject.type}</p>
+              ) : (
+                <span />
+              )}
               {held > 0 && (
-                <div className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-100">
+                <div className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-100 shrink-0">
                   <Flame size={12} className={streak.currentStreak > 0 ? 'text-orange-500' : 'text-gray-400'} />
                   <span>
                     {streak.currentStreak > 0
@@ -198,23 +258,50 @@ export default function SubjectDetailPage() {
             </div>
 
             {/* Progress bar */}
-            <div className="h-3 rounded-full bg-gray-100 overflow-hidden relative mb-1">
+            <div
+              className="h-3 rounded-full bg-gray-100 overflow-hidden relative mb-1"
+              role="progressbar"
+              aria-valuenow={percent ?? 0}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={subject?.name ? `${subject.name} attendance` : 'Subject attendance'}
+            >
               <div
-                className={`h-full rounded-full ${held === 0 ? 'bg-gray-300' : isSafe ? 'bg-green-500' : 'bg-red-500'}`}
+                className={`h-full rounded-full transition-[width] ${held === 0 ? 'bg-gray-300' : isSafe ? 'bg-green-500' : 'bg-red-500'}`}
                 style={{ width: `${Math.min(percent ?? 0, 100)}%` }}
+              />
+              <div
+                className="absolute top-0 bottom-0 w-0.5 bg-gray-700/60"
+                style={{ left: `${clampedThreshold}%` }}
+                aria-hidden="true"
               />
             </div>
             <p className="text-xs text-gray-400">Threshold: {threshold}%</p>
 
             {/* Actionable insight */}
             <div className="mt-4 pt-4 border-t border-gray-100">
-              {held === 0 ? (
+              {isStudentLoading || isRecordsLoading ? (
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <Spinner className="h-4 w-4" />
+                  <span>Calculating attendance metrics...</span>
+                </div>
+              ) : !student?.class_id ? (
+                <p className="text-sm text-gray-500">
+                  Attendance metrics will appear once your class assignment is complete.
+                </p>
+              ) : held === 0 ? (
                 <p className="text-sm text-gray-500">
                   ℹ No classes have been submitted yet. Attendance metrics will calculate after your first lecture.
                 </p>
               ) : isSafe ? (
                 <p className="text-sm text-green-700">
-                  ✅ You can skip <strong>{skippable}</strong> more class{skippable !== 1 ? 'es' : ''} and stay above {threshold}%.
+                  {skippable === 0
+                    ? `✅ You're right on the ${threshold}% threshold — don't miss the next class.`
+                    : <>✅ You can skip <strong>{skippable}</strong> more class{skippable !== 1 ? 'es' : ''} and stay at or above {threshold}%.</>}
+                </p>
+              ) : !Number.isFinite(needed) ? (
+                <p className="text-sm text-red-700">
+                  ⚠ Reaching {threshold}% is no longer possible after missing a class.
                 </p>
               ) : (
                 <p className="text-sm text-red-700">
@@ -228,6 +315,7 @@ export default function SubjectDetailPage() {
         {/* Interactive What-If Simulator */}
         {!hasError && student?.class_id && (
           <WhatIfSimulatorCard
+            key={subjectId}
             attended={attended}
             held={held}
             currentPercent={percent}
@@ -236,33 +324,114 @@ export default function SubjectDetailPage() {
         )}
 
         {/* Session log */}
-        {!hasError && (
+        {!hasError && (isStudentLoading || !!student?.class_id) && (
           <div>
             <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Session History</h2>
-            {isRecordsLoading ? (
+            {isStudentLoading || isRecordsLoading ? (
               <div className="flex justify-center py-8">
                 <Spinner className="h-8 w-8" />
               </div>
-            ) : records?.length === 0 ? (
+            ) : !records || records.length === 0 ? (
               <p className="text-center text-gray-400 py-8">No sessions recorded yet</p>
             ) : (
               <div className="space-y-2">
-                {records?.map(record => (
-                  <div key={record.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-100 px-4 py-3">
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">{formatDate(record.date)}</p>
-                      <p className="text-xs text-gray-500 capitalize">{record.session_type}</p>
+                {records.map(record => {
+                  const req = latestRequestBySession.get(record.id)
+                  return (
+                    <div key={record.id} className="bg-white rounded-xl border border-gray-100 px-4 py-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900">{formatDate(record.date)}</p>
+                          <p className="text-xs text-gray-500 capitalize">{record.session_type}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Badge variant={record.attendance === 'present' ? 'green' : 'red'}>
+                            {record.attendance === 'present' ? 'Present' : 'Absent'}
+                          </Badge>
+                          {record.attendance === 'absent' && req?.status !== 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFlagSessionId(record.id)
+                                setFlagReason('')
+                              }}
+                              aria-label="Flag incorrect attendance"
+                              className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+                            >
+                              <Flag size={16} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {req && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs pt-1 border-t border-gray-50">
+                          <Badge
+                            variant={
+                              req.status === 'approved' ? 'green' : req.status === 'rejected' ? 'red' : 'yellow'
+                            }
+                          >
+                            Request {req.status}
+                          </Badge>
+                          {req.review_note && (
+                            <span className="text-gray-500">{req.review_note}</span>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <Badge variant={record.attendance === 'present' ? 'green' : 'red'}>
-                      {record.attendance === 'present' ? 'Present' : 'Absent'}
-                    </Badge>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Correction Request Modal */}
+      {flagSessionId !== null && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={e => {
+            if (e.target === e.currentTarget) setFlagSessionId(null)
+          }}
+        >
+          <div className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-gray-900 text-base">Request Correction</h3>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setFlagSessionId(null)}
+                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-xs text-gray-500">
+              Let your faculty know why this Absent entry should be marked Present. Approved updates are permanently recorded in the audit log.
+            </p>
+            <textarea
+              rows={3}
+              maxLength={500}
+              placeholder="e.g. I was present in the front row during roll call..."
+              value={flagReason}
+              onChange={e => setFlagReason(e.target.value)}
+              className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setFlagSessionId(null)}>
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                loading={requestCorrectionMutation.isPending}
+                onClick={() => requestCorrectionMutation.mutate()}
+              >
+                Submit
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

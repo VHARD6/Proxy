@@ -17,7 +17,11 @@ export default function ProtectedRoute({ children, allowedRoles }: Props) {
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary border-t-transparent" />
+        <div
+          role="status"
+          aria-label="Loading"
+          className="animate-spin rounded-full h-10 w-10 border-4 border-brand-600 border-t-transparent"
+        />
       </div>
     )
   }

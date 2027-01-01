@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import TopBar from '../../components/ui/TopBar'
 import SubjectCard from '../../components/student/SubjectCard'
+import TodayScheduleCard from '../../components/student/TodayScheduleCard'
+import AnnouncementsCard from '../../components/student/AnnouncementsCard'
 import Spinner from '../../components/ui/Spinner'
 import Button from '../../components/ui/Button'
 import { useStudentAttendance } from '../../hooks/useStudentAttendance'
@@ -41,6 +43,7 @@ export default function StudentHome() {
     data: policy,
     isError: isPolicyError,
     error: policyError,
+    refetch: refetchPolicy,
   } = useQuery({
     queryKey: ['policy'],
     queryFn: async () => {
@@ -87,9 +90,9 @@ export default function StudentHome() {
         {/* Greeting banner */}
         <div className="bg-gradient-to-r from-brand-700 to-brand-600 rounded-2xl p-5 text-white shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-sm opacity-80">Good {greeting()},</p>
-              <p className="text-xl font-bold">{profile?.name}</p>
+              <p className="text-xl font-bold truncate">{profile?.name}</p>
             </div>
             <img
               src="/mes_logo.png"
@@ -101,15 +104,15 @@ export default function StudentHome() {
           {/* Student Academic Enrollment Info Chip */}
           {student && student.class_id && (
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-brand-100">
-              <span className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full font-medium">
+              <span className="bg-white/20 backdrop-blur-sm px-2.5 py-0.5 rounded-full font-medium">
                 Roll No: {student.roll_no}
               </span>
               {studentClass && (
-                <span className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full font-medium">
+                <span className="bg-white/20 backdrop-blur-sm px-2.5 py-0.5 rounded-full font-medium">
                   Class: {studentClass.name} (Sem {studentClass.semester})
                 </span>
               )}
-              <span className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full font-medium">
+              <span className="bg-white/20 backdrop-blur-sm px-2.5 py-0.5 rounded-full font-medium">
                 Batch: {studentBatch?.name ?? 'General'}
               </span>
             </div>
@@ -130,15 +133,29 @@ export default function StudentHome() {
 
         {/* Quick links */}
         <div className="grid grid-cols-2 gap-3">
-          <Link to="/student/attendance" className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm">
-            <BookOpen className="text-brand-600" size={22} />
+          <Link
+            to="/student/attendance"
+            className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm hover:shadow-md hover:border-brand-200 active:scale-[0.98] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            <BookOpen className="text-brand-600 shrink-0" size={22} />
             <span className="font-medium text-sm">Attendance</span>
           </Link>
-          <Link to="/student/timetable" className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm">
-            <Calendar className="text-brand-600" size={22} />
+          <Link
+            to="/student/timetable"
+            className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm hover:shadow-md hover:border-brand-200 active:scale-[0.98] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            <Calendar className="text-brand-600 shrink-0" size={22} />
             <span className="font-medium text-sm">Timetable</span>
           </Link>
         </div>
+
+        {/* Today's Schedule + Live Next Class */}
+        {!hasError && student?.class_id && (
+          <TodayScheduleCard classId={student.class_id} batchId={student.batch_id} />
+        )}
+
+        {/* Targeted Announcements */}
+        {!hasError && <AnnouncementsCard />}
 
         {/* Subject cards list */}
         <div>
@@ -157,6 +174,7 @@ export default function StudentHome() {
                 variant="outline"
                 onClick={() => {
                   refetchStudent()
+                  refetchPolicy()
                   refetchSummaries()
                 }}
               >

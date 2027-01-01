@@ -8,12 +8,15 @@ import Button from '../../components/ui/Button'
 import PaginationControls from '../../components/ui/PaginationControls'
 import { calcPageRange, calcTotalPages } from '../../lib/pagination'
 import { formatDate } from '../../lib/utils'
-import { History, FileText, AlertCircle, RefreshCw } from 'lucide-react'
+import { extractSingleRelation } from '../../lib/adminUtils'
+import { downloadCsvFile } from '../../lib/exportUtils'
+import DefaultersTab from '../../components/admin/DefaultersTab'
+import { History, FileText, AlertCircle, RefreshCw, Download, AlertTriangle } from 'lucide-react'
 
 const PAGE_SIZE = 20
 
 export default function ReportsPage() {
-  const [activeTab, setActiveTab] = useState<'sessions' | 'audit'>('sessions')
+  const [activeTab, setActiveTab] = useState<'sessions' | 'audit' | 'defaulters'>('sessions')
   const [sessionsPage, setSessionsPage] = useState(1)
   const [auditPage, setAuditPage] = useState(1)
 
@@ -107,13 +110,13 @@ export default function ReportsPage() {
   const auditTotal = auditData?.totalCount ?? 0
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div>
       <TopBar title="Reports & Audit Log" showBack />
 
       {/* Tab Switcher */}
       <div
         className="flex bg-white border-b border-gray-200 sticky z-10"
-        style={{ top: 'var(--topbar-height, 53px)' }}
+        style={{ top: 'var(--topbar-height, 69px)' }}
       >
         <button
           type="button"
@@ -140,20 +143,56 @@ export default function ReportsPage() {
           <History size={16} />
           <span>Audit Log</span>
         </button>
+
+        <button
+          type="button"
+          className={`flex-1 py-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 transition-colors ${
+            activeTab === 'defaulters'
+              ? 'border-brand-600 text-brand-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+          onClick={() => setActiveTab('defaulters')}
+        >
+          <AlertTriangle size={16} />
+          <span>Defaulters</span>
+        </button>
       </div>
 
       <div className="p-4 space-y-4 max-w-2xl mx-auto">
         {/* SESSIONS TAB */}
         {activeTab === 'sessions' && (
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-gray-700 text-sm uppercase tracking-wide">
-                Submitted Attendance Sessions
-              </h3>
-              {sessionsTotal > 0 && (
-                <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">
-                  Total: {sessionsTotal}
-                </span>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <h3 className="font-semibold text-gray-700 text-sm uppercase tracking-wide truncate">
+                  Submitted Sessions
+                </h3>
+                {sessionsTotal > 0 && (
+                  <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium shrink-0">
+                    {sessionsTotal}
+                  </span>
+                )}
+              </div>
+              {sessions.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => {
+                    const rows = sessions.map(s => {
+                      const ta = extractSingleRelation(s.teaching_assignments as any)
+                      const subj = extractSingleRelation(ta?.subjects)
+                      const cls = extractSingleRelation(ta?.classes)
+                      const batch = extractSingleRelation(ta?.batches)
+                      const submitter = extractSingleRelation((s as any).profiles)?.name ?? 'Professor'
+                      return [s.date, subj?.code ?? '', subj?.name ?? '', cls?.name ?? '', batch?.name ?? 'All', s.session_type, submitter]
+                    })
+                    downloadCsvFile(`sessions_page_${sessionsPage}.csv`, ['Date', 'Subject Code', 'Subject', 'Class', 'Batch', 'Type', 'Submitted By'], rows)
+                  }}
+                >
+                  <Download size={14} className="mr-1" />
+                  CSV
+                </Button>
               )}
             </div>
 
@@ -163,7 +202,9 @@ export default function ReportsPage() {
               <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-center space-y-2">
                 <AlertCircle size={24} className="text-red-500 mx-auto" />
                 <p className="font-semibold text-red-900 text-sm">Failed to load recent sessions</p>
-                <p className="text-xs text-red-600">{(sessionsError as any)?.message || 'Database query error'}</p>
+                <p className="text-xs text-red-600">
+                  {(sessionsError as any)?.message || 'Unable to load recent sessions right now. Please try again.'}
+                </p>
                 <Button size="sm" variant="outline" onClick={() => refetchSessions()}>
                   <RefreshCw size={14} className="mr-1.5" />
                   Retry
@@ -174,19 +215,19 @@ export default function ReportsPage() {
             ) : (
               <div className="space-y-2">
                 {sessions.map(s => {
-                  const ta = s.teaching_assignments as any
-                  const subj = ta?.subjects
-                  const cls = ta?.classes
-                  const batch = ta?.batches
-                  const submitter = (s as any).profiles?.name ?? 'Professor'
+                  const ta = extractSingleRelation(s.teaching_assignments as any)
+                  const subj = extractSingleRelation(ta?.subjects)
+                  const cls = extractSingleRelation(ta?.classes)
+                  const batch = extractSingleRelation(ta?.batches)
+                  const submitter = extractSingleRelation((s as any).profiles)?.name ?? 'Professor'
 
                   return (
                     <div
                       key={s.id}
-                      className="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-2xs hover:border-gray-300 transition-colors"
+                      className="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm hover:border-gray-300 transition-colors"
                     >
-                      <div className="flex items-start justify-between">
-                        <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
                           <p className="font-medium text-gray-900 text-sm">
                             {subj?.name} <span className="text-gray-400 font-mono text-xs">({subj?.code})</span>
                           </p>
@@ -195,7 +236,9 @@ export default function ReportsPage() {
                           </p>
                           <p className="text-xs text-gray-400 mt-1">Submitted by {submitter}</p>
                         </div>
-                        <Badge variant="green">Submitted</Badge>
+                        <div className="shrink-0">
+                          <Badge variant="green">Submitted</Badge>
+                        </div>
                       </div>
                     </div>
                   )
@@ -217,19 +260,37 @@ export default function ReportsPage() {
         {/* AUDIT LOG TAB */}
         {activeTab === 'audit' && (
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="min-w-0">
                 <h3 className="font-semibold text-gray-700 text-sm uppercase tracking-wide">
-                  Attendance Audit Log
+                  Attendance Audit Log {auditTotal > 0 ? `(${auditTotal})` : ''}
                 </h3>
                 <p className="text-xs text-gray-500">
                   Immutable trail of all attendance modifications after submission.
                 </p>
               </div>
-              {auditTotal > 0 && (
-                <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">
-                  Total: {auditTotal}
-                </span>
+              {auditLogs.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => {
+                    const rows = auditLogs.map(log => {
+                      const changer = extractSingleRelation((log as any).profiles)?.name ?? 'Admin / Prof'
+                      const rec = extractSingleRelation((log as any).attendance_records)
+                      const student = extractSingleRelation(rec?.students)
+                      const studentName = extractSingleRelation(student?.profiles)?.name ?? 'Student'
+                      const rollNo = student?.roll_no ?? ''
+                      const session = extractSingleRelation(rec?.sessions)
+                      const ta = extractSingleRelation(session?.teaching_assignments)
+                      return [log.changed_at, studentName, rollNo, ta?.subjects?.name ?? '', ta?.classes?.name ?? '', log.old_status ?? 'initial', log.new_status, changer, log.reason]
+                    })
+                    downloadCsvFile(`audit_log_page_${auditPage}.csv`, ['Changed At', 'Student', 'Roll No', 'Subject', 'Class', 'Old Status', 'New Status', 'Changed By', 'Reason'], rows)
+                  }}
+                >
+                  <Download size={14} className="mr-1" />
+                  CSV
+                </Button>
               )}
             </div>
 
@@ -239,7 +300,9 @@ export default function ReportsPage() {
               <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-center space-y-2">
                 <AlertCircle size={24} className="text-red-500 mx-auto" />
                 <p className="font-semibold text-red-900 text-sm">Failed to load audit logs</p>
-                <p className="text-xs text-red-600">{(auditError as any)?.message || 'Database query error'}</p>
+                <p className="text-xs text-red-600">
+                  {(auditError as any)?.message || 'Unable to load audit logs right now. Please try again.'}
+                </p>
                 <Button size="sm" variant="outline" onClick={() => refetchAudit()}>
                   <RefreshCw size={14} className="mr-1.5" />
                   Retry
@@ -250,24 +313,24 @@ export default function ReportsPage() {
             ) : (
               <div className="space-y-2">
                 {auditLogs.map(log => {
-                  const changer = (log as any).profiles?.name ?? 'Admin / Prof'
-                  const rec = (log as any).attendance_records
-                  const student = rec?.students
-                  const studentName = student?.profiles?.name ?? 'Student'
+                  const changer = extractSingleRelation((log as any).profiles)?.name ?? 'Admin / Prof'
+                  const rec = extractSingleRelation((log as any).attendance_records)
+                  const student = extractSingleRelation(rec?.students)
+                  const studentName = extractSingleRelation(student?.profiles)?.name ?? 'Student'
                   const rollNo = student?.roll_no ?? ''
-                  const session = rec?.sessions
-                  const ta = session?.teaching_assignments
+                  const session = extractSingleRelation(rec?.sessions)
+                  const ta = extractSingleRelation(session?.teaching_assignments)
 
                   return (
                     <div
                       key={log.id}
-                      className="bg-white rounded-xl border border-gray-200 p-3 shadow-2xs space-y-1.5"
+                      className="bg-white rounded-xl border border-gray-200 p-3 shadow-sm space-y-1.5"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-900">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-900 min-w-0 truncate">
                           {studentName} ({rollNo})
                         </span>
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-gray-400 shrink-0">
                           {new Date(log.changed_at).toLocaleString('en-IN', {
                             month: 'short',
                             day: 'numeric',
@@ -277,7 +340,7 @@ export default function ReportsPage() {
                         </span>
                       </div>
 
-                      <div className="text-xs text-gray-600 flex items-center gap-1.5">
+                      <div className="text-xs text-gray-600 flex flex-wrap items-center gap-1.5">
                         <span>Status changed:</span>
                         <Badge variant={log.old_status === 'absent' ? 'red' : log.old_status === 'present' ? 'green' : 'gray'}>
                           {log.old_status ?? 'initial'}
@@ -315,6 +378,9 @@ export default function ReportsPage() {
             )}
           </div>
         )}
+
+        {/* DEFAULTERS TAB */}
+        {activeTab === 'defaulters' && <DefaultersTab />}
       </div>
     </div>
   )

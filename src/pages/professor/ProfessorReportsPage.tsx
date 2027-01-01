@@ -6,10 +6,25 @@ import Badge from '../../components/ui/Badge'
 import Spinner from '../../components/ui/Spinner'
 import Button from '../../components/ui/Button'
 import { calcPercent } from '../../lib/attendance'
-import { AlertCircle, RefreshCw } from 'lucide-react'
+import { extractSingleRelation } from '../../lib/adminUtils'
+import { downloadCsvFile } from '../../lib/exportUtils'
+import { AlertCircle, RefreshCw, Download } from 'lucide-react'
+
+const DEFAULT_THRESHOLD = 75
 
 export default function ProfessorReportsPage() {
   const { profile } = useAuth()
+
+  // Fetch attendance policy threshold
+  const { data: policy } = useQuery({
+    queryKey: ['policy'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('attendance_policy').select('threshold_percent').single()
+      if (error) throw error
+      return data
+    },
+  })
+  const threshold = policy?.threshold_percent ?? DEFAULT_THRESHOLD
 
   // Fetch current user's professor record
   const {
@@ -64,7 +79,9 @@ export default function ProfessorReportsPage() {
           <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center space-y-2">
             <AlertCircle size={24} className="text-red-500 mx-auto" />
             <p className="font-semibold text-red-900 text-sm">Failed to load reports</p>
-            <p className="text-xs text-red-600">{errorMessage || 'Database query error'}</p>
+            <p className="text-xs text-red-600">
+              {errorMessage || 'Unable to load reports right now. Please try again.'}
+            </p>
             <Button
               size="sm"
               variant="outline"
@@ -94,7 +111,7 @@ export default function ProfessorReportsPage() {
           </div>
         ) : (
           assignments?.map(a => (
-            <AssignmentReport key={a.id} assignment={a} />
+            <AssignmentReport key={a.id} assignment={a} threshold={threshold} />
           ))
         )}
       </div>
@@ -103,10 +120,11 @@ export default function ProfessorReportsPage() {
 }
 
 /** Per-assignment attendance report summary */
-function AssignmentReport({ assignment }: { assignment: any }) {
+function AssignmentReport({ assignment, threshold }: { assignment: any; threshold: number }) {
   const subject = assignment.subjects
   const cls = assignment.classes
   const batch = assignment.batches
+  const warningThreshold = Math.max(0, threshold - 10)
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['report-detail', assignment.id],
@@ -134,13 +152,15 @@ function AssignmentReport({ assignment }: { assignment: any }) {
       if (!records) return { sessions, studentStats: [] }
 
       // Group by student
-      const byStudent = new Map<number, { name: string; rollNo: string; present: number; total: number }>()
+      const byStudent = new Map<number, { id: number; name: string; rollNo: string; present: number; total: number }>()
       for (const r of records) {
         const sid = r.student_id
-        const student = (r as any).students
+        const student = extractSingleRelation((r as any).students)
+        const studentProfile = extractSingleRelation(student?.profiles)
         if (!byStudent.has(sid)) {
           byStudent.set(sid, {
-            name: student?.profiles?.name ?? 'Unknown',
+            id: sid,
+            name: studentProfile?.name ?? 'Unknown',
             rollNo: student?.roll_no ?? '',
             present: 0,
             total: 0,
@@ -159,13 +179,40 @@ function AssignmentReport({ assignment }: { assignment: any }) {
 
   const totalSessions = data?.sessions.length ?? 0
 
+  const handleExportCsv = () => {
+    const rows = (data?.studentStats ?? []).map(st => {
+      const percent = calcPercent(st.present, st.total)
+      const status =
+        percent === null
+          ? 'No Data'
+          : percent >= threshold
+          ? 'Safe'
+          : percent >= warningThreshold
+          ? 'Warning'
+          : 'Shortage'
+      return [st.rollNo, st.name, st.present, st.total, percent !== null ? `${percent}%` : 'N/A', status]
+    })
+    const safeCode = String(subject?.code ?? 'report').replace(/[^a-zA-Z0-9_-]/g, '_')
+    downloadCsvFile(`attendance_${safeCode}.csv`, ['Roll No', 'Student Name', 'Present', 'Total', 'Percentage', 'Status'], rows)
+  }
+
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
-      <p className="font-semibold text-gray-900">{subject?.name}</p>
-      <p className="text-xs text-gray-500 mb-3">
-        {cls?.name} · Sem {cls?.semester}
-        {batch ? ` · ${batch.name}` : ''} · {totalSessions} sessions
-      </p>
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-gray-900 truncate">{subject?.name}</p>
+          <p className="text-xs text-gray-500">
+            {cls?.name} · Sem {cls?.semester}
+            {batch ? ` · ${batch.name}` : ''} · {totalSessions} sessions
+          </p>
+        </div>
+        {(data?.studentStats.length ?? 0) > 0 && (
+          <Button size="sm" variant="outline" onClick={handleExportCsv} className="shrink-0">
+            <Download size={14} className="mr-1" />
+            CSV
+          </Button>
+        )}
+      </div>
 
       {isLoading ? (
         <div className="flex justify-center py-4"><Spinner className="h-6 w-6" /></div>
@@ -186,14 +233,14 @@ function AssignmentReport({ assignment }: { assignment: any }) {
         <div className="space-y-2">
           {data?.studentStats.map(student => {
             const percent = calcPercent(student.present, student.total)
-            const status = percent === null ? 'gray' : percent >= 75 ? 'green' : percent >= 65 ? 'yellow' : 'red'
+            const status = percent === null ? 'gray' : percent >= threshold ? 'green' : percent >= warningThreshold ? 'yellow' : 'red'
             return (
-              <div key={student.rollNo} className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-900">{student.name}</p>
+              <div key={student.id} className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-gray-900 truncate">{student.name}</p>
                   <p className="text-xs text-gray-500">{student.rollNo}</p>
                 </div>
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <Badge variant={status as any}>
                     {percent !== null ? `${percent}%` : 'N/A'}
                   </Badge>

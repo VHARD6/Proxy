@@ -4,7 +4,12 @@ export const WEEKDAY_FULL  = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Fri
 
 /** Format a DATE string (YYYY-MM-DD) to a readable label */
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-IN', {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim())
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return dateStr
+  return date.toLocaleDateString('en-IN', {
     weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
   })
 }
@@ -23,9 +28,13 @@ export function todayWeekday(): number {
   return day === 0 ? 6 : day - 1   // convert to 0=Mon
 }
 
-/** Today's date as YYYY-MM-DD string */
+/** Today's local date as YYYY-MM-DD string (avoids UTC midnight day-shift in IST) */
 export function todayISO(): string {
-  return new Date().toISOString().split('T')[0]
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 /** Clamp a number between min and max */

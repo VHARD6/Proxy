@@ -1,18 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { computeSubjectAttendanceSummaries } from '../lib/attendance'
+import { readOfflineCache, saveOfflineCache } from '../lib/offlineCache'
 import type { SubjectAttendanceSummary } from '../types'
 
 /**
  * Fetches all attendance data for the current student
  * and returns per-subject summaries.
  * Optimized to execute in constant O(1) batched database queries,
- * eliminating the client-side N+1 query loop.
+ * eliminating the client-side N+1 query loop, with offline cache fallback.
  */
 export function useStudentAttendance(studentId: number | undefined, threshold: number) {
+  const cacheKey = studentId ? `student_attendance_${studentId}` : null
   return useQuery<SubjectAttendanceSummary[]>({
     queryKey: ['student-attendance', studentId],
     enabled: !!studentId,
+    initialData: () => (cacheKey ? readOfflineCache<SubjectAttendanceSummary[]>(cacheKey) : undefined),
+    initialDataUpdatedAt: 0,
     queryFn: async () => {
       if (!studentId) return []
 
@@ -70,12 +74,14 @@ export function useStudentAttendance(studentId: number | undefined, threshold: n
       }
 
       // 5. In-memory summary aggregation (O(1) database queries)
-      return computeSubjectAttendanceSummaries(
+      const result = computeSubjectAttendanceSummaries(
         relevantAssignments,
         sessions,
         presentRecords,
         threshold
       )
+      if (cacheKey) saveOfflineCache(cacheKey, result)
+      return result
     },
   })
 }

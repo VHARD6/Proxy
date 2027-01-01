@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import TopBar from '../../components/ui/TopBar'
 import SubjectCard from '../../components/student/SubjectCard'
+import SafeSkipPlannerCard from '../../components/student/SafeSkipPlannerCard'
 import Spinner from '../../components/ui/Spinner'
 import Button from '../../components/ui/Button'
 import { useStudentAttendance } from '../../hooks/useStudentAttendance'
@@ -33,6 +34,7 @@ export default function AttendanceOverviewPage() {
     data: policy,
     isError: isPolicyError,
     error: policyError,
+    refetch: refetchPolicy,
   } = useQuery({
     queryKey: ['policy'],
     queryFn: async () => {
@@ -66,12 +68,15 @@ export default function AttendanceOverviewPage() {
           <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center space-y-2">
             <AlertCircle size={24} className="text-red-500 mx-auto" />
             <p className="font-semibold text-red-900 text-sm">Failed to load attendance records</p>
-            <p className="text-xs text-red-600">{errorMessage || 'Database query failure'}</p>
+            <p className="text-xs text-red-600">
+              {errorMessage || 'Unable to load your attendance right now. Please check your connection and try again.'}
+            </p>
             <Button
               size="sm"
               variant="outline"
               onClick={() => {
                 refetchStudent()
+                refetchPolicy()
                 refetchSummaries()
               }}
             >
@@ -97,9 +102,23 @@ export default function AttendanceOverviewPage() {
         ) : hasError ? null : summaries?.length === 0 ? (
           <p className="text-center text-gray-400 py-12">No subjects found for your class division</p>
         ) : (
-          summaries?.map(s => (
-            <SubjectCard key={s.subject.id} summary={s} threshold={threshold} />
-          ))
+          <>
+            <SafeSkipPlannerCard
+              classId={student?.class_id}
+              batchId={student?.batch_id}
+              summaries={(summaries ?? []).map(s => ({
+                subjectId: s.subject.id,
+                subjectName: s.subject.name,
+                subjectCode: s.subject.code,
+                attended: s.attended,
+                held: s.held,
+              }))}
+              threshold={threshold}
+            />
+            {summaries?.map(s => (
+              <SubjectCard key={s.subject.id} summary={s} threshold={threshold} />
+            ))}
+          </>
         )}
       </div>
     </div>

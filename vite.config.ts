@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: 'es2022',
+    sourcemap: false,
     cssMinify: true,
     chunkSizeWarningLimit: 600,
     rollupOptions: {

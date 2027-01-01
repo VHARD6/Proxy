@@ -5,7 +5,6 @@ import { Toaster } from 'react-hot-toast'
 // ─── Auth ────────────────────────────────────────────────────────────────────
 import LoginPage from './pages/auth/LoginPage'
 import UnauthorizedPage from './pages/auth/UnauthorizedPage'
-import PrivacyPolicyPage from './pages/public/PrivacyPolicyPage'
 import ProtectedRoute from './components/ui/ProtectedRoute'
 
 // ─── Student (Lazy Loaded) ───────────────────────────────────────────────────
@@ -20,6 +19,8 @@ const ProfessorLayout = lazy(() => import('./pages/professor/ProfessorLayout'))
 const ProfessorHome = lazy(() => import('./pages/professor/ProfessorHome'))
 const MarkAttendancePage = lazy(() => import('./pages/professor/MarkAttendancePage'))
 const ProfessorReportsPage = lazy(() => import('./pages/professor/ProfessorReportsPage'))
+const ProfessorRequestsPage = lazy(() => import('./pages/professor/ProfessorRequestsPage'))
+const AnnouncementsManagePage = lazy(() => import('./pages/shared/AnnouncementsManagePage'))
 
 // ─── Admin (Lazy Loaded) ─────────────────────────────────────────────────────
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'))
@@ -32,7 +33,7 @@ const TimetableAdminPage = lazy(() => import('./pages/admin/TimetablePage'))
 const ReportsPage = lazy(() => import('./pages/admin/ReportsPage'))
 
 import { useEffect, lazy, Suspense } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { StatusBar, Style } from '@capacitor/status-bar'
@@ -49,7 +50,11 @@ import { dispatchHardwareBack } from './lib/backButtonHandler'
 function PageFallback() {
   return (
     <div className="flex min-h-[50vh] items-center justify-center p-6">
-      <div className="animate-spin rounded-full h-8 w-8 border-4 border-brand-600 border-t-transparent" />
+      <div
+        role="status"
+        aria-label="Loading"
+        className="animate-spin rounded-full h-8 w-8 border-4 border-brand-600 border-t-transparent"
+      />
     </div>
   )
 }
@@ -59,14 +64,19 @@ function PageFallback() {
  */
 function NativeMobileHandler() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  // Keep native status bar in sync across route changes (/login dark navy vs light app headers)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const isLogin = pathname === '/login'
+    StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {})
+    StatusBar.setStyle({ style: isLogin ? Style.Dark : Style.Light }).catch(() => {})
+    StatusBar.setBackgroundColor({ color: isLogin ? '#0a1438' : '#ffffff' }).catch(() => {})
+  }, [pathname])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
-
-    // Configure status bar for clean mobile UX (dark icons on light header, matching Instagram/YouTube)
-    StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {})
-    StatusBar.setStyle({ style: Style.Light }).catch(() => {})
-    StatusBar.setBackgroundColor({ color: '#ffffff' }).catch(() => {})
 
     // Hide splash screen once React has mounted
     SplashScreen.hide().catch(() => {})
@@ -117,7 +127,7 @@ export default function App() {
             {/* Public routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
-            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/privacy" element={<Navigate to="/login" replace />} />
 
             {/* Student routes */}
             <Route
@@ -146,6 +156,8 @@ export default function App() {
               <Route index element={<ProfessorHome />} />
               <Route path="mark" element={<MarkAttendancePage />} />
               <Route path="reports" element={<ProfessorReportsPage />} />
+              <Route path="requests" element={<ProfessorRequestsPage />} />
+              <Route path="announcements" element={<AnnouncementsManagePage />} />
             </Route>
 
             {/* Admin routes */}
@@ -164,6 +176,7 @@ export default function App() {
               <Route path="timetable" element={<TimetableAdminPage />} />
               <Route path="settings" element={<AdminSettingsPage />} />
               <Route path="reports" element={<ReportsPage />} />
+              <Route path="announcements" element={<AnnouncementsManagePage />} />
             </Route>
 
             {/* Catch-all: redirect to login */}

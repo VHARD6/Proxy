@@ -200,7 +200,7 @@ export default function UserEnrollmentModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
+      className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50"
       style={{
         paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))',
         paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
@@ -210,11 +210,11 @@ export default function UserEnrollmentModal({
     >
       <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-          <div>
+          <div className="min-w-0">
             <h3 className="font-bold text-gray-900 text-base">
               Manage Account &amp; Role
             </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5 truncate">
               {user.name} &bull; Current Role:{' '}
               <span className="font-medium text-gray-800 capitalize">{user.role}</span>
             </p>
@@ -222,7 +222,8 @@ export default function UserEnrollmentModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100"
+            aria-label="Close"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 shrink-0"
           >
             <X size={18} />
           </button>
@@ -378,7 +379,7 @@ export default function UserEnrollmentModal({
                 (selectedClass.departments as any)?.name ??
                 departments?.find(d => d.id === selectedClass.department_id)?.name
               return (
-                <div className="bg-white border border-brand-200 rounded-xl p-3 text-xs text-brand-900 shadow-2xs space-y-2">
+                <div className="bg-white border border-brand-200 rounded-xl p-3 text-xs text-brand-900 shadow-sm space-y-2">
                   <div>
                     <p className="font-semibold">{selectedClass.name} — Semester {selectedClass.semester}</p>
                     <p className="text-brand-700 mt-0.5">Academic Branch: {deptName ?? 'Unassigned'}</p>

@@ -24,6 +24,8 @@ import {
 } from '../../lib/attendanceSessionInit'
 import { registerHardwareBackHandler } from '../../lib/backButtonHandler'
 import { classifyAttendanceError, logDiagnostic } from '../../lib/errors'
+import { enqueueOfflineDraft } from '../../lib/offlineAttendanceQueue'
+import OfflineQueueBanner from '../../components/professor/OfflineQueueBanner'
 import { Capacitor } from '@capacitor/core'
 import toast from 'react-hot-toast'
 import {
@@ -686,23 +688,53 @@ export default function MarkAttendancePage() {
         throw new AttendanceGuardError(guard.reason ?? 'Attendance action cannot be processed.', guard.code)
       }
 
-      // Case A: Save Draft (Atomic RPC)
+      // Case A: Save Draft (Atomic RPC with offline queue fallback)
       if (!submitFinal) {
         const recordsPayload = (students ?? []).map(student => ({
           student_id: student.id,
           status: rosterStatus[student.id] ?? 'present',
         }))
 
-        const { data: rpcData, error: rpcErr } = await supabase.rpc('save_draft_session', {
-          p_session_id: effectiveSessionId,
-          p_teaching_assignment_id: assignmentId,
-          p_date: sessionDate,
-          p_session_type: sessionType,
-          p_records: recordsPayload,
-        })
+        const queueDraft = () => {
+          enqueueOfflineDraft({
+            sessionId: effectiveSessionId ?? null,
+            teachingAssignmentId: assignmentId,
+            date: sessionDate,
+            sessionType,
+            records: recordsPayload,
+          })
+          window.dispatchEvent(new Event('proxy-offline-queue-updated'))
+          return { submitFinal: false, sessionId: effectiveSessionId ?? undefined, queuedOffline: true }
+        }
 
-        if (rpcErr) throw rpcErr
-        return { submitFinal: false, sessionId: rpcData?.session_id }
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          return queueDraft()
+        }
+
+        try {
+          const { data: rpcData, error: rpcErr } = await supabase.rpc('save_draft_session', {
+            p_session_id: effectiveSessionId,
+            p_teaching_assignment_id: assignmentId,
+            p_date: sessionDate,
+            p_session_type: sessionType,
+            p_records: recordsPayload,
+          })
+
+          if (rpcErr) {
+            const msg = String(rpcErr.message || '').toLowerCase()
+            if (msg.includes('failed to fetch') || msg.includes('network')) {
+              return queueDraft()
+            }
+            throw rpcErr
+          }
+          return { submitFinal: false, sessionId: rpcData?.session_id, queuedOffline: false }
+        } catch (err: any) {
+          const msg = String(err?.message || '').toLowerCase()
+          if (msg.includes('failed to fetch') || msg.includes('network')) {
+            return queueDraft()
+          }
+          throw err
+        }
       }
 
       // Case B: Initial Final Submission (Atomic RPC)
@@ -772,6 +804,9 @@ export default function MarkAttendancePage() {
         isDiscardingRef.current = true
         toast.success(isSubmitted ? 'Attendance modifications saved!' : 'Attendance successfully submitted!')
         navigate('/professor')
+      } else if ((data as any).queuedOffline) {
+        toast.success('Saved offline — will sync automatically when online.')
+        baselineRosterRef.current = { ...rosterStatus }
       } else {
         toast.success('Draft saved.')
         baselineRosterRef.current = { ...rosterStatus }
@@ -857,7 +892,8 @@ export default function MarkAttendancePage() {
         />
 
         <div className="p-4 max-w-lg mx-auto w-full space-y-4">
-          <div className="bg-gradient-to-r from-indigo-600 to-brand-600 rounded-2xl p-4 text-white shadow-xs">
+          <OfflineQueueBanner onSynced={() => refetchAssignments()} />
+          <div className="bg-gradient-to-r from-indigo-600 to-brand-600 rounded-2xl p-4 text-white shadow-sm">
             <h2 className="text-lg font-bold">Mark Attendance</h2>
             <p className="text-xs opacity-90 mt-1">
               Select an authorized teaching assignment to start the 3-step attendance process.
@@ -873,7 +909,7 @@ export default function MarkAttendancePage() {
               <AlertCircle size={24} className="text-red-500 mx-auto" />
               <p className="font-semibold text-red-900 text-sm">Failed to load teaching assignments</p>
               <p className="text-xs text-red-600">
-                {(assignmentsError as any)?.message || (profError as any)?.message || 'Database connection error'}
+                {(assignmentsError as any)?.message || (profError as any)?.message || 'Unable to connect right now. Please check your connection and try again.'}
               </p>
               <Button
                 size="sm"
@@ -1008,7 +1044,7 @@ export default function MarkAttendancePage() {
       {/* ─── 3-Step Progress Indicator ─── */}
       <div
         className="sticky z-20 bg-white border-b border-gray-200"
-        style={{ top: 'var(--topbar-height, 53px)' }}
+        style={{ top: 'var(--topbar-height, 69px)' }}
       >
         <div className="max-w-lg mx-auto flex items-center justify-between px-4 py-2.5">
           {/* Step 1 Pill */}
@@ -1094,15 +1130,15 @@ export default function MarkAttendancePage() {
         {/* Live Counters Banner */}
         <div className="bg-gray-50/90 border-t border-gray-100 px-4 py-2">
           <div className="max-w-lg mx-auto flex items-center justify-between gap-2">
-            <div className="flex-1 bg-white border border-gray-200 rounded-xl py-1 px-2 text-center shadow-2xs">
+            <div className="flex-1 bg-white border border-gray-200 rounded-xl py-1 px-2 text-center shadow-sm">
               <span className="text-xs text-gray-500 font-medium">Total: </span>
               <span className="text-xs font-bold text-gray-800">{hasError || isLoading ? '--' : totalCount}</span>
             </div>
-            <div className="flex-1 bg-green-50 border border-green-200 rounded-xl py-1 px-2 text-center shadow-2xs">
+            <div className="flex-1 bg-green-50 border border-green-200 rounded-xl py-1 px-2 text-center shadow-sm">
               <span className="text-xs text-green-700 font-medium">Present: </span>
               <span className="text-xs font-bold text-green-800">{hasError || isLoading ? '--' : presentCount}</span>
             </div>
-            <div className="flex-1 bg-red-50 border border-red-200 rounded-xl py-1 px-2 text-center shadow-2xs">
+            <div className="flex-1 bg-red-50 border border-red-200 rounded-xl py-1 px-2 text-center shadow-sm">
               <span className="text-xs text-red-700 font-medium">Absent: </span>
               <span className="text-xs font-bold text-red-800">{hasError || isLoading ? '--' : absentCount}</span>
             </div>
@@ -1216,9 +1252,9 @@ export default function MarkAttendancePage() {
             PAGE 1 — MARK ATTENDANCE
             ───────────────────────────────────────────────────────────────────── */}
         {currentStep === 1 && !hasError && (
-          <div className="space-y-3.5 animate-in fade-in duration-200">
+          <div className="space-y-3.5 duration-200">
             {/* Session Context & Setup */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-2xs space-y-3">
+            <div className="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-sm space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-gray-900 text-sm leading-tight">
@@ -1278,7 +1314,7 @@ export default function MarkAttendancePage() {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Session Type</label>
                     <select
-                      className="block w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm shadow-xs focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white"
+                      className="block w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white"
                       value={sessionType}
                       onChange={e => setUserSessionType(e.target.value as SessionType)}
                     >
@@ -1353,7 +1389,7 @@ export default function MarkAttendancePage() {
                   return (
                     <div
                       key={student.id}
-                      className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3.5 py-2.5 shadow-2xs hover:border-gray-300 transition-colors"
+                      className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3.5 py-2.5 shadow-sm hover:border-gray-300 transition-colors"
                     >
                       <div className="min-w-0 pr-3 flex items-center gap-3">
                         <span className="font-mono text-xs font-bold text-gray-500 w-12 shrink-0">
@@ -1375,7 +1411,7 @@ export default function MarkAttendancePage() {
                           }))
                         }}
                         aria-label={`${student.roll_no} ${studentName}: currently ${isPresent ? 'Present' : 'Absent'}. Tap to toggle.`}
-                        className={`w-12 h-11 rounded-xl font-bold text-base transition-all flex items-center justify-center shadow-xs active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                        className={`w-12 h-11 rounded-xl font-bold text-base transition-all flex items-center justify-center shadow-sm active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
                           isPresent
                             ? 'bg-green-600 hover:bg-green-700 text-white focus:ring-green-500'
                             : 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500'
@@ -1395,8 +1431,8 @@ export default function MarkAttendancePage() {
             PAGE 2 — REVIEW ABSENTEES
             ───────────────────────────────────────────────────────────────────── */}
         {currentStep === 2 && !hasError && (
-          <div className="space-y-4 animate-in fade-in duration-200">
-            <div className="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-2xs space-y-1">
+          <div className="space-y-4 duration-200">
+            <div className="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-sm space-y-1">
               <h3 className="font-bold text-gray-900 text-sm">
                 Review Absentees ({absentCount})
               </h3>
@@ -1406,7 +1442,7 @@ export default function MarkAttendancePage() {
             </div>
 
             {absentCount === 0 ? (
-              <div className="bg-green-50 border border-green-200 rounded-2xl p-8 text-center space-y-3 shadow-2xs">
+              <div className="bg-green-50 border border-green-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">
                 <CheckCircle2 size={40} className="text-green-600 mx-auto" />
                 <div>
                   <h3 className="font-bold text-green-950 text-base">Everyone is present!</h3>
@@ -1434,7 +1470,7 @@ export default function MarkAttendancePage() {
                   return (
                     <div
                       key={student.id}
-                      className="flex items-center justify-between bg-white rounded-xl border border-red-200 px-3.5 py-2.5 shadow-2xs hover:border-red-300 transition-colors"
+                      className="flex items-center justify-between bg-white rounded-xl border border-red-200 px-3.5 py-2.5 shadow-sm hover:border-red-300 transition-colors"
                     >
                       <div className="min-w-0 pr-3 flex items-center gap-3">
                         <span className="font-mono text-xs font-bold text-red-600 w-12 shrink-0">
@@ -1458,7 +1494,7 @@ export default function MarkAttendancePage() {
                         }}
                         aria-label={`${student.roll_no} ${studentName}: marked absent. Tap to change to Present.`}
                         title="Tap to mark Present"
-                        className="w-12 h-11 bg-red-600 hover:bg-red-700 text-white font-bold text-base rounded-xl transition-all shadow-xs active:scale-95 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 flex items-center justify-center cursor-pointer"
+                        className="w-12 h-11 bg-red-600 hover:bg-red-700 text-white font-bold text-base rounded-xl transition-all shadow-sm active:scale-95 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 flex items-center justify-center cursor-pointer"
                       >
                         <span className="select-none">A</span>
                       </button>
@@ -1474,9 +1510,9 @@ export default function MarkAttendancePage() {
             PAGE 3 — FINAL REVIEW AND SUBMISSION
             ───────────────────────────────────────────────────────────────────── */}
         {currentStep === 3 && !hasError && (
-          <div className="space-y-4 animate-in fade-in duration-200">
+          <div className="space-y-4 duration-200">
             {/* Detailed Summary Card */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-2xs space-y-2.5">
+            <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-2.5">
               <div className="flex items-start justify-between">
                 <div>
                   <h3 className="font-bold text-gray-900 text-base leading-tight">
@@ -1535,7 +1571,7 @@ export default function MarkAttendancePage() {
                   return (
                     <div
                       key={student.id}
-                      className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3.5 py-2.5 shadow-2xs hover:border-gray-300 transition-colors"
+                      className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3.5 py-2.5 shadow-sm hover:border-gray-300 transition-colors"
                     >
                       <div className="min-w-0 pr-3 flex items-center gap-3">
                         <span className="font-mono text-xs font-bold text-gray-500 w-12 shrink-0">
@@ -1558,7 +1594,7 @@ export default function MarkAttendancePage() {
                           }))
                         }}
                         aria-label={`${student.roll_no} ${studentName}: currently ${isPresent ? 'Present' : 'Absent'}. Tap to toggle.`}
-                        className={`w-12 h-11 rounded-xl font-bold text-base transition-all flex items-center justify-center shadow-xs active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                        className={`w-12 h-11 rounded-xl font-bold text-base transition-all flex items-center justify-center shadow-sm active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
                           isPresent
                             ? 'bg-green-600 hover:bg-green-700 text-white focus:ring-green-500'
                             : 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500'
@@ -1686,7 +1722,7 @@ export default function MarkAttendancePage() {
           LIGHTWEIGHT CONFIRMATION MODAL FOR STEP 3
           ───────────────────────────────────────────────────────────────────── */}
       {showConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
             <h3 className="text-base font-bold text-gray-900">
               Confirm Attendance Submission
@@ -1739,7 +1775,7 @@ export default function MarkAttendancePage() {
           UNSAVED CHANGES CONFIRMATION MODAL
           ───────────────────────────────────────────────────────────────────── */}
       {showUnsavedModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 shrink-0">

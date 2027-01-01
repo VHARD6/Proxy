@@ -1,7 +1,12 @@
 import { Outlet } from 'react-router-dom'
 import BottomNav from '../../components/ui/BottomNav'
+import { useAuth } from '../../hooks/useAuth'
+import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications'
 
 export default function StudentLayout() {
+  const { user } = useAuth()
+  useRealtimeNotifications('student', user?.id)
+
   return (
     <div
       className="min-h-screen min-h-[100dvh] bg-gray-50 flex flex-col"

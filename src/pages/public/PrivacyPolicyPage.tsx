@@ -23,22 +23,22 @@ export default function PrivacyPolicyPage() {
           paddingRight: 'calc(1rem + env(safe-area-inset-right, 0px))',
         }}
       >
-        <div className="max-w-4xl mx-auto flex items-center justify-between w-full">
-          <div className="flex items-center gap-2">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 w-full">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center rounded-xl hover:bg-gray-100 active:bg-gray-200 text-gray-600 transition-colors"
+              className="min-w-[44px] min-h-[44px] -ml-2 shrink-0 flex items-center justify-center rounded-xl hover:bg-gray-100 active:bg-gray-200 text-gray-600 transition-colors"
               aria-label="Go back"
             >
               <ArrowLeft size={20} />
             </button>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <Shield className="text-brand-600 shrink-0" size={20} />
               <h1 className="text-sm sm:text-base font-bold text-gray-900 truncate">Data Protection &amp; Privacy Notice</h1>
             </div>
           </div>
-          <Button size="sm" variant="outline" onClick={() => navigate('/login')}>
+          <Button size="sm" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => navigate('/login')}>
             Back to Login
           </Button>
         </div>
@@ -61,7 +61,7 @@ export default function PrivacyPolicyPage() {
         </div>
 
         {/* Section 1: Data Fiduciary & Processor Roles */}
-        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs space-y-3">
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2.5 text-brand-600 font-semibold text-sm">
             <Building size={18} />
             <h3>1. Institutional Governance &amp; Fiduciary Roles</h3>
@@ -75,7 +75,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         {/* Section 2: Data Collected */}
-        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs space-y-3">
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2.5 text-brand-600 font-semibold text-sm">
             <FileText size={18} />
             <h3>2. Categories of Personal Data Collected</h3>
@@ -103,7 +103,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         {/* Section 3: Lawful Purpose */}
-        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs space-y-3">
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2.5 text-brand-600 font-semibold text-sm">
             <Lock size={18} />
             <h3>3. Lawful Academic Purpose of Processing</h3>
@@ -120,7 +120,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         {/* Section 4: Minor Protection (DPDP Act Section 9) */}
-        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs space-y-3">
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2.5 text-amber-600 font-semibold text-sm">
             <UserCheck size={18} />
             <h3>4. First-Year Students Under 18 (DPDP Act Section 9)</h3>
@@ -133,7 +133,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         {/* Section 5: Access Control & Security Boundaries */}
-        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs space-y-3">
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2.5 text-brand-600 font-semibold text-sm">
             <Shield size={18} />
             <h3>5. Scoped Access &amp; Forensic Immutability</h3>
@@ -150,7 +150,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         {/* Section 6: Grievance Redressal Officer */}
-        <section className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-5 shadow-2xs space-y-3">
+        <section className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2.5 text-amber-800 font-semibold text-sm">
             <Mail size={18} />
             <h3>6. Data Protection Officer (DPO) &amp; Grievance Redressal (Section 13)</h3>
@@ -160,9 +160,9 @@ export default function PrivacyPolicyPage() {
             have the right to readily accessible grievance redressal. You may submit privacy inquiries, rectification requests,
             or data handling concerns directly to:
           </p>
-          <div className="bg-white rounded-xl border border-amber-200 p-3.5 text-xs text-gray-700 space-y-1 font-mono">
+          <div className="bg-white rounded-xl border border-amber-200 p-3.5 text-xs text-gray-700 space-y-1 font-mono break-words">
             <p><span className="font-semibold text-gray-900">Designation:</span> Institutional Data Protection &amp; Grievance Redressal Contact</p>
-            <p><span className="font-semibold text-gray-900">Email:</span> privacy@collegecompanion.edu</p>
+            <p className="break-all"><span className="font-semibold text-gray-900">Email:</span> privacy@collegecompanion.edu</p>
             <p><span className="font-semibold text-gray-900">Statutory Resolution Timeline:</span> Acknowledgment within 48 hours; formal redressal within 30 days pursuant to Section 13.</p>
           </div>
         </section>

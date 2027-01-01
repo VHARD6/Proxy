@@ -36,10 +36,13 @@ export function useAuth() {
   }, [])
 
   // Load profile for a given user id
-  const loadProfile = useCallback(async (userId?: string) => {
+  const loadProfile = useCallback(async (userId?: string, knownUser?: User | null) => {
     try {
-      const { data: userData } = await supabase.auth.getUser()
-      const currentUser = userData?.user ?? null
+      let currentUser: User | null = knownUser ?? null
+      if (knownUser === undefined) {
+        const { data: userData } = await supabase.auth.getUser()
+        currentUser = userData?.user ?? null
+      }
       setUser(currentUser)
 
       const targetId = userId ?? currentUser?.id
@@ -88,7 +91,7 @@ export function useAuth() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
         setUser(session.user)
-        loadProfile(session.user.id)
+        loadProfile(session.user.id, session.user)
       } else {
         // Session ended (sign-out, token expiry, or account switch).
         // Clear the entire query cache so no previous user's data is accessible

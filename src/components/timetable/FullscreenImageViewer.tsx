@@ -300,7 +300,7 @@ export default function FullscreenImageViewer({
     >
       {/* ─── Top Bar ─────────────────────────────────────────────────── */}
       <div
-        className="relative z-20 flex items-center justify-between px-3 bg-black/80 border-b border-gray-800 text-white backdrop-blur-xs"
+        className="relative z-20 flex items-center justify-between px-3 bg-black/80 border-b border-gray-800 text-white backdrop-blur-sm"
         style={{
           paddingTop: 'calc(0.625rem + env(safe-area-inset-top, 0px))',
           paddingBottom: '0.625rem',
@@ -332,7 +332,7 @@ export default function FullscreenImageViewer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-300 hover:text-white hover:bg-white/10 active:scale-95 transition-all shrink-0"
             aria-label="Close fullscreen timetable"
           >
             <X size={20} />
@@ -371,14 +371,14 @@ export default function FullscreenImageViewer({
               maxHeight: 'none',
               imageRendering: 'auto',
             }}
-            className="shadow-2xl rounded-xs select-none object-contain"
+            className="shadow-2xl rounded-sm select-none object-contain"
             draggable={false}
           />
         </div>
       </div>
 
       <div
-        className="relative z-20 px-3 py-2 bg-black/80 border-t border-gray-800 flex items-center justify-between text-white backdrop-blur-xs"
+        className="relative z-20 px-3 py-2 bg-black/80 border-t border-gray-800 flex items-center justify-between text-white backdrop-blur-sm"
         style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}
       >
         <div className="flex items-center gap-1.5">

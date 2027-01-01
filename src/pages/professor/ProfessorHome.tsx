@@ -19,7 +19,10 @@ import {
   AlertTriangle,
   UserX,
   ChevronRight,
+  MessageSquareWarning,
+  Megaphone,
 } from 'lucide-react'
+import OfflineQueueBanner from '../../components/professor/OfflineQueueBanner'
 
 export default function ProfessorHome() {
   const { profile } = useAuth()
@@ -154,6 +157,20 @@ export default function ProfessorHome() {
     },
   })
 
+  // 5. Count pending student correction requests for this professor
+  const { data: pendingRequestsCount = 0 } = useQuery({
+    queryKey: ['professor-pending-requests-count', professor?.id],
+    enabled: !!professor?.id,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('attendance_correction_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+      if (error) throw error
+      return count ?? 0
+    },
+  })
+
   const hasError = isProfError || isAssignmentsError || isSlotsError || isDraftsError
   const errorMessage =
     (profError as any)?.message ||
@@ -173,36 +190,67 @@ export default function ProfessorHome() {
   const deptName = (professor?.departments as any)?.name
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div>
       <TopBar title="Professor Portal" showLogout />
 
       <div className="p-4 space-y-4 max-w-lg mx-auto w-full">
+        {/* Offline Draft Sync Banner */}
+        <OfflineQueueBanner onSynced={() => { refetchSlots(); refetchDrafts() }} />
+
         {/* Greeting Banner */}
-        <div className="bg-gradient-to-r from-indigo-600 to-brand-600 rounded-2xl p-5 text-white shadow-xs">
+        <div className="bg-gradient-to-r from-indigo-600 to-brand-600 rounded-2xl p-5 text-white shadow-sm">
           <p className="text-sm opacity-85">Good {greeting()},</p>
           <p className="text-xl font-bold">{profile?.name ?? 'Professor'}</p>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-brand-100">
             {deptName && (
-              <span className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full font-medium">
+              <span className="bg-white/20 backdrop-blur-sm px-2.5 py-0.5 rounded-full font-medium">
                 Dept: {deptName}
               </span>
             )}
             {assignments && assignments.length > 0 && (
-              <span className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full font-medium">
+              <span className="bg-white/20 backdrop-blur-sm px-2.5 py-0.5 rounded-full font-medium">
                 {assignments.length} Assigned {assignments.length === 1 ? 'Subject' : 'Subjects'}
               </span>
             )}
           </div>
         </div>
 
+        {/* Quick links: Correction Requests & Announcements */}
+        {professor && (
+          <div className="grid grid-cols-2 gap-2.5">
+            <Card onClick={() => navigate('/professor/requests')} className="hover:border-brand-300 p-3.5">
+              <div className="flex items-center gap-2.5">
+                <MessageSquareWarning size={18} className="text-amber-600 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 truncate">Requests</p>
+                  <p className="text-xs text-gray-500">
+                    {pendingRequestsCount > 0 ? `${pendingRequestsCount} pending` : 'Review flags'}
+                  </p>
+                </div>
+              </div>
+            </Card>
+            <Card onClick={() => navigate('/professor/announcements')} className="hover:border-brand-300 p-3.5">
+              <div className="flex items-center gap-2.5">
+                <Megaphone size={18} className="text-brand-600 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 truncate">Notices</p>
+                  <p className="text-xs text-gray-500">Post update</p>
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
+
         {/* ─── STATE A: Query / Network Error ─── */}
         {hasError && (
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-5 text-center space-y-3 shadow-xs">
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-5 text-center space-y-3 shadow-sm">
             <AlertCircle size={28} className="text-red-500 mx-auto" />
             <div>
               <p className="font-semibold text-red-900 text-sm">Failed to load portal data</p>
-              <p className="text-xs text-red-600 mt-1">{errorMessage || 'Database connection error'}</p>
+              <p className="text-xs text-red-600 mt-1">
+                {errorMessage || 'Unable to connect right now. Please check your connection and try again.'}
+              </p>
             </div>
             <Button size="sm" variant="outline" onClick={handleRetryAll}>
               <RefreshCw size={14} className="mr-1.5" />
@@ -221,7 +269,7 @@ export default function ProfessorHome() {
 
         {/* ─── STATE C: No Matching Professor Record Exists ─── */}
         {!isInitialLoading && !hasError && !professor && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-3 shadow-xs">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-3 shadow-sm">
             <div className="flex items-start gap-3">
               <UserX size={26} className="text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
@@ -252,7 +300,7 @@ export default function ProfessorHome() {
 
         {/* ─── STATE D: Professor Exists, but No Teaching Assignments Configured ─── */}
         {!isInitialLoading && !hasError && professor && assignments?.length === 0 && (
-          <div className="bg-brand-50 border border-brand-200 rounded-2xl p-5 space-y-3 shadow-xs">
+          <div className="bg-brand-50 border border-brand-200 rounded-2xl p-5 space-y-3 shadow-sm">
             <div className="flex items-start gap-3">
               <BookOpen size={26} className="text-brand-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
@@ -286,7 +334,7 @@ export default function ProfessorHome() {
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="bg-brand-600 text-white p-2.5 rounded-xl shrink-0 shadow-xs">
+                  <div className="bg-brand-600 text-white p-2.5 rounded-xl shrink-0 shadow-sm">
                     <ClipboardCheck size={24} />
                   </div>
                   <div>
@@ -297,7 +345,7 @@ export default function ProfessorHome() {
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-xs bg-brand-600 text-white font-semibold px-3 py-1.5 rounded-xl shadow-xs">
+                  <span className="text-xs bg-brand-600 text-white font-semibold px-3 py-1.5 rounded-xl shadow-sm whitespace-nowrap inline-block">
                     Start →
                   </span>
                 </div>
@@ -322,7 +370,7 @@ export default function ProfessorHome() {
                       <Card
                         key={draft.id}
                         onClick={() => navigate(`/professor/mark?sessionId=${draft.id}`)}
-                        className="border-amber-300 bg-amber-50/40 hover:bg-amber-50 hover:shadow-xs transition-all cursor-pointer"
+                        className="border-amber-300 bg-amber-50/40 hover:bg-amber-50 hover:shadow-sm transition-all cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
@@ -412,7 +460,7 @@ export default function ProfessorHome() {
                   })}
                 </div>
               ) : (
-                <div className="bg-white rounded-2xl border border-gray-200 p-5 text-center space-y-2 shadow-2xs">
+                <div className="bg-white rounded-2xl border border-gray-200 p-5 text-center space-y-2 shadow-sm">
                   <Calendar size={28} className="text-gray-400 mx-auto" />
                   <div>
                     <p className="font-medium text-gray-900 text-sm">
