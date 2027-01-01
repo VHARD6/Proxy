@@ -330,7 +330,7 @@ export default function AddUserCard({
 
           {/* Allotted Subjects Preview in Add User Form */}
           {formAllottedSubjects && formAllottedSubjects.length > 0 && (
-            <div className="bg-white border border-brand-200 rounded-xl p-2.5 text-xs text-brand-900 shadow-2xs space-y-1.5">
+            <div className="bg-white border border-brand-200 rounded-xl p-2.5 text-xs text-brand-900 shadow-sm space-y-1.5">
               <p className="font-semibold text-brand-900 flex items-center gap-1.5">
                 <BookOpen size={13} className="text-brand-600" />
                 <span>Allotted Curriculum Pool ({formAllottedSubjects.length} subjects)</span>

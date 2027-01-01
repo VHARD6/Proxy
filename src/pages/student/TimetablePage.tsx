@@ -44,6 +44,7 @@ export default function TimetablePage() {
   // 1. Student Enrollment Query
   const {
     data: student,
+    isLoading: isStudentLoading,
     isError: isStudentError,
     error: studentError,
     refetch: refetchStudent,
@@ -121,7 +122,7 @@ export default function TimetablePage() {
   const errorCode = (activeError as any)?.code
   const errorDetails = (activeError as any)?.details
   const errorHint = (activeError as any)?.hint
-  const errorMessage = (activeError as any)?.message || 'Database query error'
+  const errorMessage = (activeError as any)?.message || 'Unable to load timetable right now. Please try again.'
 
   const today = todayWeekday()
 
@@ -199,7 +200,7 @@ export default function TimetablePage() {
   }))
 
   return (
-    <div className="pb-16">
+    <div>
       <TopBar title="Timetable" showBack />
 
       {/* Tab Switcher: My Schedule vs Master Timetable */}
@@ -208,9 +209,9 @@ export default function TimetablePage() {
           <button
             type="button"
             onClick={() => setActiveTab('schedule')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`flex-1 min-h-[44px] flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'schedule'
-                ? 'bg-white text-brand-600 shadow-xs'
+                ? 'bg-white text-brand-600 shadow-sm'
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
@@ -221,9 +222,9 @@ export default function TimetablePage() {
           <button
             type="button"
             onClick={() => setActiveTab('master')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`flex-1 min-h-[44px] flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'master'
-                ? 'bg-white text-brand-600 shadow-xs'
+                ? 'bg-white text-brand-600 shadow-sm'
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
@@ -236,7 +237,7 @@ export default function TimetablePage() {
       {activeTab === 'master' ? (
         <div className="p-4 space-y-4 max-w-4xl mx-auto">
           {/* ─── Calendar / Date Selector Bar ────────────────────── */}
-          <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-xs space-y-3">
+          <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
@@ -253,7 +254,7 @@ export default function TimetablePage() {
                   type="date"
                   value={selectedDate}
                   onChange={e => setSelectedDate(e.target.value)}
-                  className="text-xs rounded-xl border border-gray-300 px-3 py-1.5 font-semibold bg-gray-50"
+                  className="min-h-[44px] text-sm rounded-xl border border-gray-300 px-3 py-1.5 font-semibold bg-gray-50"
                 />
                 <Button
                   size="sm"
@@ -263,6 +264,7 @@ export default function TimetablePage() {
                     refetchTimetable()
                   }}
                   title="Check for updates"
+                  aria-label="Check for updates"
                 >
                   <RefreshCw size={13} />
                 </Button>
@@ -281,7 +283,7 @@ export default function TimetablePage() {
                     onClick={() => setSelectedDate(p.timetable_date)}
                     className={`text-xs px-2.5 py-1 rounded-lg border font-semibold whitespace-nowrap transition-colors ${
                       selectedDate === p.timetable_date
-                        ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
+                        ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
                         : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
                     }`}
                   >
@@ -294,7 +296,7 @@ export default function TimetablePage() {
 
           {/* ─── Daily Announcement Banner ────────────────────────── */}
           {currentTimetable?.announcement && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-2.5 shadow-xs">
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-2.5 shadow-sm">
               <Megaphone size={18} className="text-amber-600 mt-0.5 flex-shrink-0" />
               <div className="text-xs">
                 <span className="font-bold text-amber-900 block mb-0.5">Announcement for {formatDateForOfficialDisplay(currentTimetable.timetable_date)}:</span>
@@ -305,7 +307,7 @@ export default function TimetablePage() {
 
           {/* ─── Timetable Display State ──────────────────────────── */}
           {isTimetableLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-xs">
+            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
               <Spinner className="h-8 w-8 text-brand-600 mb-2" />
               <p className="text-xs text-gray-500 font-medium">Loading published master timetable...</p>
             </div>
@@ -315,7 +317,7 @@ export default function TimetablePage() {
               <div>
                 <h4 className="font-bold text-red-900 text-sm">Failed to load timetable</h4>
                 <p className="text-xs text-red-600 mt-1">
-                  {(timetableError as any)?.message || 'Database query error'}
+                  {(timetableError as any)?.message || 'Unable to load the published timetable right now. Please try again.'}
                 </p>
               </div>
               <Button size="sm" variant="outline" onClick={() => refetchTimetable()}>
@@ -324,7 +326,7 @@ export default function TimetablePage() {
               </Button>
             </div>
           ) : !currentTimetable ? (
-            <div className="bg-white rounded-2xl p-10 text-center border border-gray-200 shadow-xs space-y-3">
+            <div className="bg-white rounded-2xl p-10 text-center border border-gray-200 shadow-sm space-y-3">
               <div className="bg-brand-50 text-brand-600 p-3 rounded-2xl w-fit mx-auto">
                 <Calendar size={28} />
               </div>
@@ -386,7 +388,7 @@ export default function TimetablePage() {
                     type="button"
                     onClick={handleDownload}
                     disabled={isDownloading}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-60 px-3 py-1.5 rounded-xl transition-colors shadow-xs active:scale-95"
+                    className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-60 px-3 py-1.5 rounded-xl transition-colors shadow-sm active:scale-95"
                   >
                     {isDownloading ? (
                       <Loader2 size={13} className="animate-spin" />
@@ -485,7 +487,7 @@ export default function TimetablePage() {
             </div>
           )}
 
-          {!hasError && !student?.class_id && (
+          {!hasError && !isStudentLoading && !student?.class_id && (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center">
               <p className="font-semibold text-amber-900 text-sm">Enrollment Pending</p>
               <p className="text-xs text-amber-700 mt-1">
@@ -494,7 +496,7 @@ export default function TimetablePage() {
             </div>
           )}
 
-          {isLoading ? (
+          {isStudentLoading || isLoading ? (
             <div className="flex justify-center py-12">
               <Spinner className="h-8 w-8" />
             </div>
@@ -522,18 +524,18 @@ export default function TimetablePage() {
                       return (
                         <div key={slot.id} className="bg-white rounded-xl border border-gray-100 px-4 py-3 flex items-center gap-3">
                           {/* Time column */}
-                          <div className="text-center min-w-[56px]">
+                          <div className="text-center min-w-[56px] shrink-0">
                             <p className="text-xs font-bold text-gray-700">{formatTime(slot.start_time)}</p>
                             <p className="text-xs text-gray-400">{formatTime(slot.end_time)}</p>
                           </div>
-                          <div className="w-px h-8 bg-gray-200" />
+                          <div className="w-px h-8 bg-gray-200 shrink-0" />
                           {/* Subject info */}
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm text-gray-900 truncate">{subject?.name}</p>
-                            <p className="text-xs text-gray-500">{profDisplayName} · {slot.room ?? 'Room TBA'}</p>
+                            <p className="text-xs text-gray-500 truncate">{profDisplayName} · {slot.room ?? 'Room TBA'}</p>
                           </div>
                           {/* Subject type badge */}
-                          <span className="text-xs text-gray-400 capitalize">{subject?.type}</span>
+                          <span className="text-xs text-gray-400 capitalize shrink-0">{subject?.type}</span>
                         </div>
                       )
                     })}

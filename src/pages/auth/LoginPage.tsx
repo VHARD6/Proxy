@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { normalizeEmail, validateEmail, validatePassword } from '../../lib/authUtils'
-import { Capacitor } from '@capacitor/core'
-import { StatusBar, Style } from '@capacitor/status-bar'
 import SoftAurora from '../../components/reactbits/SoftAurora'
 import ShinyText from '../../components/reactbits/ShinyText'
 import {
@@ -86,12 +84,17 @@ export default function LoginPage() {
 
   const isStudent = portal === 'student'
 
-  // Configure native status bar to match deep navy atmospheric theme
+  const showProfileIssue = Boolean(user && !profile && !loading)
+
+  // Close temporary email login modal on Escape
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
-    StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
-    StatusBar.setBackgroundColor({ color: '#0a1438' }).catch(() => {})
-  }, [])
+    if (!showEmailModal || showProfileIssue) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowEmailModal(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showEmailModal, showProfileIssue])
 
   const handlePortalChange = (newPortal: PortalRole) => {
     setPortal(newPortal)
@@ -245,8 +248,6 @@ export default function LoginPage() {
     }
   }
 
-  const showProfileIssue = Boolean(user && !profile && !loading)
-
   return (
     <div
       className="min-h-screen min-h-[100dvh] relative bg-brand-900 text-white flex flex-col justify-between overflow-hidden"
@@ -257,8 +258,15 @@ export default function LoginPage() {
         paddingRight: 'calc(1.25rem + env(safe-area-inset-right, 0px))',
       }}
     >
-      {/* Atmospheric Royal Navy Glow Background (React Bits SoftAurora) */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+      {/* Atmospheric Royal Navy Glow Background (CSS fallback + React Bits SoftAurora) */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        aria-hidden="true"
+        style={{
+          background:
+            'radial-gradient(ellipse 90% 60% at 50% 25%, #273A87 0%, #172355 50%, #10193d 100%)',
+        }}
+      >
         <SoftAurora
           color1="#273A87"
           color2="#3d56b3"
@@ -287,11 +295,11 @@ export default function LoginPage() {
 
       {/* Center Hero Brand */}
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-2 py-8">
-        <div className="p-2.5 rounded-3xl bg-white/95 shadow-xl border border-white/30 mb-5">
+        <div className="p-2.5 rounded-3xl bg-white shadow-xl border border-white/40 mb-5">
           <img
             src="/mes_logo.png"
             alt="MES Mukunddas Lohia College of Engineering logo"
-            className="w-16 h-16 object-contain"
+            className="w-16 h-16 object-contain mix-blend-multiply"
           />
         </div>
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
@@ -340,15 +348,6 @@ export default function LoginPage() {
           </button>
           <span className="text-xs text-white/65">Temporary email access</span>
         </div>
-
-        <div className="pt-2 flex items-center justify-center">
-          <Link
-            to="/privacy"
-            className="text-xs text-white/75 hover:text-white underline underline-offset-4 transition-colors text-center"
-          >
-            Institutional Data Protection Policy (DPDP Act 2023)
-          </Link>
-        </div>
       </div>
 
       {/* ─── TEMPORARY EMAIL LOGIN / PROFILE RECOVERY MODAL ─── */}
@@ -358,6 +357,9 @@ export default function LoginPage() {
           role="dialog"
           aria-modal="true"
           aria-label="Temporary Email Sign-In"
+          onClick={e => {
+            if (e.target === e.currentTarget && !showProfileIssue) setShowEmailModal(false)
+          }}
         >
           <div className="relative w-full max-w-md bg-white text-gray-900 rounded-3xl p-6 sm:p-7 shadow-2xl border border-brand-100 my-auto">
             {!showProfileIssue && (
@@ -779,14 +781,6 @@ export default function LoginPage() {
                     </button>
                   </form>
                 )}
-
-                <p className="text-xs text-gray-500 text-center mt-4 leading-relaxed">
-                  By continuing, you agree to the{' '}
-                  <Link to="/privacy" className="text-brand-600 underline font-medium">
-                    Institutional Data Protection Policy
-                  </Link>
-                  .
-                </p>
               </>
             )}
           </div>

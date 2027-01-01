@@ -341,13 +341,13 @@ export default function AdminStructurePage() {
   ] as const
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div>
       <TopBar title="Academic Structure" showBack />
 
       {/* Tabs */}
       <div
         className="flex bg-white border-b border-gray-200 sticky z-10"
-        style={{ top: 'var(--topbar-height, 53px)' }}
+        style={{ top: 'var(--topbar-height, 69px)' }}
       >
         {tabs.map(t => (
           <button

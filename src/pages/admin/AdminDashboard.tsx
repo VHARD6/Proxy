@@ -2,28 +2,32 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import TopBar from '../../components/ui/TopBar'
 import Card from '../../components/ui/Card'
-import { Users, BookOpen, GraduationCap, BarChart2, Settings } from 'lucide-react'
+import { Users, BookOpen, GraduationCap, BarChart2, Settings, AlertCircle, RefreshCw, Megaphone } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import Spinner from '../../components/ui/Spinner'
+import Button from '../../components/ui/Button'
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
 
   // Fetch key counts for the stats overview
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-stats'],
     queryFn: async () => {
       const [
-        { count: studentCount },
-        { count: professorCount },
-        { count: classCount },
-        { count: sessionCount },
+        { count: studentCount, error: sErr },
+        { count: professorCount, error: pErr },
+        { count: classCount, error: cErr },
+        { count: sessionCount, error: sessErr },
       ] = await Promise.all([
         supabase.from('students').select('id', { count: 'exact', head: true }),
         supabase.from('professors').select('id', { count: 'exact', head: true }),
         supabase.from('classes').select('id', { count: 'exact', head: true }),
         supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('status', 'submitted'),
       ])
+
+      const firstErr = sErr || pErr || cErr || sessErr
+      if (firstErr) throw firstErr
 
       return {
         students: studentCount ?? 0,
@@ -49,6 +53,18 @@ export default function AdminDashboard() {
         {/* Stats grid */}
         {isLoading ? (
           <div className="flex justify-center py-8"><Spinner className="h-8 w-8" /></div>
+        ) : isError ? (
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center space-y-2">
+            <AlertCircle size={24} className="text-red-500 mx-auto" />
+            <p className="font-semibold text-red-900 text-sm">Failed to load dashboard counts</p>
+            <p className="text-xs text-red-600">
+              {(error as any)?.message || 'Unable to load statistics right now. Please try again.'}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => refetch()}>
+              <RefreshCw size={14} className="mr-1.5" />
+              Retry
+            </Button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {statCards.map(s => (
@@ -95,7 +111,7 @@ export default function AdminDashboard() {
               <BookOpen size={20} className="text-gray-600" />
               <div>
                 <p className="font-medium text-gray-900">Timetable Schedule</p>
-                <p className="text-xs text-gray-500">Configure weekly lecture and practical slots</p>
+                <p className="text-xs text-gray-500">Build and publish daily master timetables</p>
               </div>
             </div>
           </Card>
@@ -105,6 +121,15 @@ export default function AdminDashboard() {
               <div>
                 <p className="font-medium text-gray-900">Reports & Audit Log</p>
                 <p className="text-xs text-gray-500">Review sessions and attendance change history</p>
+              </div>
+            </div>
+          </Card>
+          <Card onClick={() => navigate('/admin/announcements')} className="hover:shadow-md">
+            <div className="flex items-center gap-3">
+              <Megaphone size={20} className="text-gray-600" />
+              <div>
+                <p className="font-medium text-gray-900">Announcements</p>
+                <p className="text-xs text-gray-500">Broadcast notices to departments or classes</p>
               </div>
             </div>
           </Card>

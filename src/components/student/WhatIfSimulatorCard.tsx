@@ -105,8 +105,12 @@ export default function WhatIfSimulatorCard({
         {sim.projectedHeld > 0 && (
           <p className="text-xs mt-2 font-medium">
             {sim.status === 'safe'
-              ? `You will still be able to skip ${sim.skippableAfter} more class${sim.skippableAfter !== 1 ? 'es' : ''}.`
-              : `You would need ${sim.neededAfter} consecutive class${sim.neededAfter !== 1 ? 'es' : ''} to reach ${threshold}%.`}
+              ? sim.skippableAfter > 0
+                ? `You will still be able to skip ${sim.skippableAfter} more class${sim.skippableAfter !== 1 ? 'es' : ''}.`
+                : `You will be right on the ${threshold}% threshold — don't miss the next class.`
+              : !Number.isFinite(sim.neededAfter)
+                ? `Reaching ${threshold}% would not be possible after a missed class.`
+                : `You would need ${sim.neededAfter} consecutive class${sim.neededAfter !== 1 ? 'es' : ''} to reach ${threshold}%.`}
           </p>
         )}
       </div>
@@ -139,9 +143,9 @@ function StepperControl({
           aria-label={`Decrease ${label}`}
           disabled={value <= 0}
           onClick={onDecrement}
-          className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-gray-700 disabled:opacity-40 hover:bg-gray-50 active:scale-95 transition"
+          className="w-9 h-9 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-gray-700 disabled:opacity-40 hover:bg-gray-50 active:scale-95 transition-transform"
         >
-          <Minus size={14} />
+          <Minus size={15} />
         </button>
         <span className={`text-lg font-bold tabular-nums ${valColor}`}>{value}</span>
         <button
@@ -149,9 +153,9 @@ function StepperControl({
           aria-label={`Increase ${label}`}
           disabled={value >= MAX_SIMULATED_CLASSES}
           onClick={onIncrement}
-          className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-gray-700 disabled:opacity-40 hover:bg-gray-50 active:scale-95 transition"
+          className="w-9 h-9 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-gray-700 disabled:opacity-40 hover:bg-gray-50 active:scale-95 transition-transform"
         >
-          <Plus size={14} />
+          <Plus size={15} />
         </button>
       </div>
     </div>

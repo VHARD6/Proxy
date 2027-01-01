@@ -84,12 +84,13 @@ export default function AdminUsersPage() {
       }
 
       let matchingUserIds: string[] = []
-      if (trimmedSearch) {
+      const safeSearch = trimmedSearch.replace(/[,()"'\\]/g, '').trim()
+      if (safeSearch) {
         // If search looks like it could match roll number, find matching student records
         const { data: studentMatches } = await supabase
           .from('students')
           .select('user_id')
-          .ilike('roll_no', `%${trimmedSearch}%`)
+          .ilike('roll_no', `%${safeSearch}%`)
           .limit(100)
 
         if (studentMatches && studentMatches.length > 0) {
@@ -130,11 +131,11 @@ export default function AdminUsersPage() {
         query = query.in('id', studentFilterUserIds)
       }
 
-      if (trimmedSearch) {
+      if (safeSearch) {
         if (matchingUserIds.length > 0) {
-          query = query.or(`name.ilike.%${trimmedSearch}%,id.in.(${matchingUserIds.join(',')})`)
+          query = query.or(`name.ilike.%${safeSearch}%,id.in.(${matchingUserIds.join(',')})`)
         } else {
-          query = query.ilike('name', `%${trimmedSearch}%`)
+          query = query.ilike('name', `%${safeSearch}%`)
         }
       }
 
@@ -203,7 +204,7 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div>
       <TopBar title="User Management" showBack />
 
       <div className="p-4 space-y-4 max-w-2xl mx-auto">
@@ -356,7 +357,9 @@ export default function AdminUsersPage() {
           <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-center space-y-2">
             <AlertCircle size={24} className="text-red-500 mx-auto" />
             <p className="text-sm font-semibold text-red-900">Failed to load user accounts</p>
-            <p className="text-xs text-red-600">{(usersError as any)?.message || 'Database query error'}</p>
+            <p className="text-xs text-red-600">
+              {(usersError as any)?.message || 'Unable to load users right now. Please try again.'}
+            </p>
             <Button size="sm" variant="outline" onClick={() => refetchUsers()}>
               <RefreshCw size={14} className="mr-1.5" />
               Retry
@@ -429,89 +432,91 @@ export default function AdminUsersPage() {
               return (
                 <div
                   key={user.id}
-                  className={`bg-white rounded-2xl border p-3.5 shadow-2xs space-y-2 transition-colors ${
+                  className={`bg-white rounded-2xl border p-3.5 shadow-sm space-y-2 transition-colors ${
                     isSelected ? 'border-brand-500 bg-brand-50/20' : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    {isStudent && (
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleSelectStudent(studentRec.id)}
-                        className="mt-1 rounded text-brand-600 focus:ring-brand-500 h-4 w-4 shrink-0 cursor-pointer"
-                        aria-label={`Select ${user.name}`}
-                      />
-                    )}
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
+                      {isStudent && (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectStudent(studentRec.id)}
+                          className="mt-1 rounded text-brand-600 focus:ring-brand-500 h-4 w-4 shrink-0 cursor-pointer"
+                          aria-label={`Select ${user.name}`}
+                        />
+                      )}
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="font-semibold text-sm text-gray-900 truncate">{user.name}</p>
-                        <Badge variant={roleBadge[user.role] ?? 'gray'}>{user.role}</Badge>
-                        <Badge variant={user.is_active ? 'green' : 'red'}>
-                          {user.is_active ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-semibold text-sm text-gray-900 truncate max-w-full">{user.name}</p>
+                          <Badge variant={roleBadge[user.role] ?? 'gray'}>{user.role}</Badge>
+                          <Badge variant={user.is_active ? 'green' : 'red'}>
+                            {user.is_active ? 'Active' : 'Inactive'}
+                          </Badge>
+                        </div>
 
-                      {/* Student Enrollment Status Details */}
-                      {user.role === 'student' && (
-                        <div className="mt-1 text-xs">
-                          {isStudentEnrolled ? (
-                            <div className="text-gray-600 space-y-0.5">
-                              <p>
-                                <span className="font-semibold text-gray-900">{studentRec.classes?.name}</span>
-                                {' '}(Sem {studentRec.classes?.semester})
-                                {' · '}Roll: <span className="font-mono font-medium">{studentRec.roll_no}</span>
-                                {studentRec.batches?.name && ` · ${studentRec.batches.name}`}
-                              </p>
-                              {studentRec.classes?.departments?.name && (
-                                <p className="text-brand-600 text-xs font-medium">
-                                  Branch: {studentRec.classes.departments.name}
+                        {/* Student Enrollment Status Details */}
+                        {user.role === 'student' && (
+                          <div className="mt-1 text-xs">
+                            {isStudentEnrolled ? (
+                              <div className="text-gray-600 space-y-0.5">
+                                <p>
+                                  <span className="font-semibold text-gray-900">{studentRec.classes?.name}</span>
+                                  {' '}(Sem {studentRec.classes?.semester})
+                                  {' · '}Roll: <span className="font-mono font-medium">{studentRec.roll_no}</span>
+                                  {studentRec.batches?.name && ` · ${studentRec.batches.name}`}
                                 </p>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-100 text-amber-800">
-                              ⚠ Class Enrollment Pending
-                              {studentRec?.roll_no ? ` (Roll: ${studentRec.roll_no})` : ''}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                                {studentRec.classes?.departments?.name && (
+                                  <p className="text-brand-600 text-xs font-medium">
+                                    Branch: {studentRec.classes.departments.name}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-100 text-amber-800">
+                                ⚠ Class Enrollment Pending
+                                {studentRec?.roll_no ? ` (Roll: ${studentRec.roll_no})` : ''}
+                              </span>
+                            )}
+                          </div>
+                        )}
 
-                      {/* Professor Department Details */}
-                      {user.role === 'professor' && (
-                        <div className="mt-1 text-xs">
-                          {isProfAssigned ? (
-                            <div className="space-y-0.5">
-                              <p className="text-gray-600 font-medium">
-                                Dept: {profRec.departments?.name}
-                              </p>
-                              <Link
-                                to="/admin/assignments"
-                                className="inline-flex items-center gap-1 text-xs text-brand-600 hover:text-brand-800 hover:underline font-medium"
-                              >
-                                <span>Assign Subjects &amp; Classes →</span>
-                              </Link>
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-100 text-amber-800">
-                              ⚠ Department Pending
-                            </span>
-                          )}
-                        </div>
-                      )}
+                        {/* Professor Department Details */}
+                        {user.role === 'professor' && (
+                          <div className="mt-1 text-xs">
+                            {isProfAssigned ? (
+                              <div className="space-y-0.5">
+                                <p className="text-gray-600 font-medium">
+                                  Dept: {profRec.departments?.name}
+                                </p>
+                                <Link
+                                  to="/admin/assignments"
+                                  className="inline-flex items-center gap-1 text-xs text-brand-600 hover:text-brand-800 hover:underline font-medium"
+                                >
+                                  <span>Assign Subjects &amp; Classes →</span>
+                                </Link>
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-100 text-amber-800">
+                                ⚠ Department Pending
+                              </span>
+                            )}
+                          </div>
+                        )}
 
-                      {/* Admin Status Details */}
-                      {user.role === 'admin' && (
-                        <div className="mt-1 text-xs text-gray-500">
-                          <p>Full Administrator Access &bull; Academic Structure, Users &amp; Timetable</p>
-                        </div>
-                      )}
+                        {/* Admin Status Details */}
+                        {user.role === 'admin' && (
+                          <div className="mt-1 text-xs text-gray-500">
+                            <p>Full Administrator Access &bull; Academic Structure, Users &amp; Timetable</p>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 sm:pt-0">
                       <button
                         type="button"
                         className="inline-flex items-center gap-1 text-xs text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg font-medium transition-colors"
@@ -525,7 +530,7 @@ export default function AdminUsersPage() {
 
                       <button
                         type="button"
-                        disabled={user.id === profile?.id && user.is_active}
+                        disabled={toggleActiveMutation.isPending || (user.id === profile?.id && user.is_active)}
                         title={
                           user.id === profile?.id && user.is_active
                             ? 'Cannot deactivate your own administrator account'
@@ -534,7 +539,7 @@ export default function AdminUsersPage() {
                               : 'Activate account'
                         }
                         className={`text-xs px-2 py-1 rounded-lg transition-colors ${
-                          user.id === profile?.id && user.is_active
+                          toggleActiveMutation.isPending || (user.id === profile?.id && user.is_active)
                             ? 'text-gray-300 cursor-not-allowed'
                             : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'
                         }`}
@@ -563,7 +568,10 @@ export default function AdminUsersPage() {
 
         {/* Floating Bulk Action Bar */}
         {selectedStudentIds.length > 0 && (
-          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 max-w-md w-[92%] bg-gray-900 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between z-40 animate-in slide-in-from-bottom-4">
+          <div
+            className="fixed left-1/2 -translate-x-1/2 max-w-md w-[92%] bg-gray-900 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between z-40"
+            style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))' }}
+          >
             <div className="flex items-center gap-2">
               <span className="bg-brand-600 text-white text-xs px-2.5 py-0.5 rounded-full font-bold">
                 {selectedStudentIds.length}

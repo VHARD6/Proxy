@@ -166,7 +166,7 @@ export default function OfficialCellEditorModal({
                 type="button"
                 onClick={() => setMode('theory')}
                 className={`py-2 px-3 rounded-xl border text-xs font-semibold text-center transition-colors ${
-                  mode === 'theory' ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-gray-50 text-gray-700 border-gray-200'
+                  mode === 'theory' ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-gray-50 text-gray-700 border-gray-200'
                 }`}
               >
                 Theory Lecture
@@ -175,7 +175,7 @@ export default function OfficialCellEditorModal({
                 type="button"
                 onClick={() => setMode('practical_single')}
                 className={`py-2 px-3 rounded-xl border text-xs font-semibold text-center transition-colors ${
-                  mode === 'practical_single' ? 'bg-pink-600 text-white border-pink-600 shadow-xs' : 'bg-gray-50 text-gray-700 border-gray-200'
+                  mode === 'practical_single' ? 'bg-pink-600 text-white border-pink-600 shadow-sm' : 'bg-gray-50 text-gray-700 border-gray-200'
                 }`}
               >
                 Practical (Single)
@@ -187,7 +187,7 @@ export default function OfficialCellEditorModal({
                   if (!initialData?.rowSpan) setPracticalSpan(1)
                 }}
                 className={`py-2 px-3 rounded-xl border text-xs font-semibold text-center transition-colors ${
-                  mode === 'practical_batch' ? 'bg-purple-600 text-white border-purple-600 shadow-xs' : 'bg-gray-50 text-gray-700 border-gray-200'
+                  mode === 'practical_batch' ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-gray-50 text-gray-700 border-gray-200'
                 }`}
               >
                 Practical (Batch Split)
@@ -196,7 +196,7 @@ export default function OfficialCellEditorModal({
                 type="button"
                 onClick={() => setMode('empty')}
                 className={`py-2 px-3 rounded-xl border text-xs font-semibold text-center transition-colors ${
-                  mode === 'empty' ? 'bg-gray-700 text-white border-gray-700 shadow-xs' : 'bg-gray-50 text-gray-700 border-gray-200'
+                  mode === 'empty' ? 'bg-gray-700 text-white border-gray-700 shadow-sm' : 'bg-gray-50 text-gray-700 border-gray-200'
                 }`}
               >
                 Free Period (-)

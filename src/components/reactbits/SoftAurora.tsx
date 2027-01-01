@@ -350,9 +350,9 @@ const SoftAurora = ({
     opacity: clamp(opacity, 0, 1)
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
 
   useEffect(() => {
+    settingsRef.current = settings;
     wakeRef.current?.();
   });
 
@@ -420,9 +420,10 @@ const SoftAurora = ({
       const s = settingsRef.current;
       const dt = clamp((now - last) / 1000 || 0, 0, 0.05);
       last = Math.max(last, now);
-      const pace = reduced ? 0.35 : 1;
-      flow += dt * s.speed * pace;
-      hue += dt * s.speed * s.colorSpeed * pace;
+      if (!reduced) {
+        flow += dt * s.speed;
+        hue += dt * s.speed * s.colorSpeed;
+      }
       if (opening < 1) opening = Math.min(1, opening + dt / 2);
 
       const tracking = s.mouse && pointer.inside;
@@ -484,7 +485,7 @@ const SoftAurora = ({
         Math.abs(mouse.y - (tracking ? pointer.y : 0.5)) > 1e-4 ||
         Math.abs((tracking ? 1 : 0) - mouse.presence) > 1e-3 ||
         pulses.length > 0;
-      const busy = s.speed > 0 || opening < 1 || settling;
+      const busy = !reduced && (s.speed > 0 || opening < 1 || settling);
       if (busy && visible && pageVisible) raf = requestAnimationFrame(frame);
     };
 

@@ -243,7 +243,7 @@ export default function TimetableStudioView() {
   })
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6">
       {/* ─── Control Bar ────────────────────────────────────────── */}
       <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

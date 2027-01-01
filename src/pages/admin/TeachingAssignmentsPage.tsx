@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import TopBar from '../../components/ui/TopBar'
@@ -19,6 +20,7 @@ export default function TeachingAssignmentsPage() {
   const {
     data: professors,
     isError: isProfsError,
+    refetch: refetchProfs,
   } = useQuery({
     queryKey: ['professors-list'],
     queryFn: async () => {
@@ -34,6 +36,7 @@ export default function TeachingAssignmentsPage() {
   const {
     data: subjects,
     isError: isSubjError,
+    refetch: refetchSubjects,
   } = useQuery({
     queryKey: ['subjects-list'],
     queryFn: async () => {
@@ -46,6 +49,7 @@ export default function TeachingAssignmentsPage() {
   const {
     data: classes,
     isError: isClassesError,
+    refetch: refetchClasses,
   } = useQuery({
     queryKey: ['classes-list'],
     queryFn: async () => {
@@ -190,7 +194,7 @@ export default function TeachingAssignmentsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div>
       <TopBar title="Teaching Assignments" showBack />
 
       <div className="p-4 space-y-4 max-w-2xl mx-auto">
@@ -200,16 +204,27 @@ export default function TeachingAssignmentsPage() {
             <p className="font-semibold text-amber-900">No professors assigned to departments yet</p>
             <p>
               Before assigning subjects, make sure professors are assigned to a department in the{' '}
-              <a href="/admin/users" className="underline font-medium text-brand-700">User Management</a>{' '}
+              <Link to="/admin/users" className="underline font-medium text-brand-700">User Management</Link>{' '}
               page.
             </p>
           </div>
         )}
 
         {(isProfsError || isSubjError || isClassesError || isAssignmentsError) && (
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-xs text-red-700 flex items-center justify-between">
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-xs text-red-700 flex items-center justify-between gap-2">
             <span>Failed to load some academic structure data.</span>
-            <Button size="sm" variant="outline" onClick={() => refetchAssignments()}>Retry</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (isProfsError) refetchProfs()
+                if (isSubjError) refetchSubjects()
+                if (isClassesError) refetchClasses()
+                if (isAssignmentsError) refetchAssignments()
+              }}
+            >
+              Retry
+            </Button>
           </div>
         )}
 
@@ -301,9 +316,9 @@ export default function TeachingAssignmentsPage() {
                 return (
                   <div
                     key={a.id}
-                    className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex items-center justify-between shadow-2xs hover:border-gray-300 transition-colors"
+                    className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex items-center justify-between gap-2 shadow-sm hover:border-gray-300 transition-colors"
                   >
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="font-medium text-gray-900 text-sm">
                         {subj?.name} <span className="font-mono text-xs text-gray-400">({subj?.code})</span>
                       </p>
@@ -315,7 +330,7 @@ export default function TeachingAssignmentsPage() {
 
                     <button
                       type="button"
-                      className="text-gray-400 hover:text-red-600 p-2 rounded-lg transition-colors"
+                      className="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center text-gray-400 hover:text-red-600 rounded-lg transition-colors"
                       title="Remove assignment"
                       aria-label="Remove assignment"
                       onClick={() => {

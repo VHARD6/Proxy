@@ -77,7 +77,7 @@ export default function TimetableGrid({
   })
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-xs">
+    <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
       <table className="w-full border-collapse text-left min-w-[760px]">
         <thead>
           <tr className="bg-gray-50/80 border-b border-gray-200">
@@ -241,7 +241,7 @@ export default function TimetableGrid({
                               return (
                                 <div
                                   key={sIdx}
-                                  className="text-xs bg-white/90 rounded-lg p-1.5 border border-indigo-100 shadow-2xs leading-tight"
+                                  className="text-xs bg-white/90 rounded-lg p-1.5 border border-indigo-100 shadow-sm leading-tight"
                                 >
                                   <div className="font-bold text-indigo-900 truncate">
                                     {sBatch ? `${sBatch.name}: ` : ''}
